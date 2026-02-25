@@ -1766,7 +1766,7 @@ function bcBroadcast(t,p){ try{ BC.postMessage({type:t,payload:p}); }catch(e){} 
 // 3. Go to Build → Realtime Database → Create database → Test mode
 // ─────────────────────────────────────────────────────────────────
 const FIREBASE_CONFIG = {
-   apiKey: "AIzaSyDwmjIifuQlESY0tep2aVKLo9zFug4IYH0",
+  apiKey: "AIzaSyDwmjIifuQlESY0tep2aVKLo9zFug4IYH0",
   authDomain: "sianap-community.firebaseapp.com",
   databaseURL: "https://sianap-community-default-rtdb.firebaseio.com",
   projectId: "sianap-community",
@@ -2050,20 +2050,37 @@ function renderNotifList() {
     list.innerHTML = `<div style="text-align:center;padding:52px 24px;color:var(--sub);">
       <div style="font-size:44px;margin-bottom:12px;">🔔</div>
       <div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:6px;">All caught up!</div>
-      <div style="font-size:13px;">No notifications yet. When someone posts, likes, or comments — you will see it here.</div>
+      <div style="font-size:13px;">No notifications yet.</div>
     </div>`;
     return;
   }
-  list.innerHTML = _localNotifs.map(n => `
-    <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:${n.unread ? 'var(--card)' : 'transparent'};margin-bottom:6px;border:1px solid ${n.unread ? 'var(--border)' : 'transparent'};${n.unread ? 'box-shadow:0 2px 8px rgba(0,0,0,0.05);' : ''}" id="notif-${n.id}">
-      <div style="width:40px;height:40px;border-radius:50%;background:${n.bg||'rgba(99,102,241,0.1)'};display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">${n.icon||'🔔'}</div>
-      <div style="flex:1;min-width:0;">
-        <div style="font-size:13px;color:var(--text);line-height:1.5;">${n.text}</div>
-        <div style="font-size:11px;color:var(--sub);margin-top:3px;">${n.time||''}</div>
+  list.innerHTML = _localNotifs.map(n => {
+    // Follow request notifications get Accept/Decline buttons
+    const isFollowReq = n.type === 'follow_request' && n.fromEmail;
+    const actionBtns = isFollowReq ? `
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <button onclick="acceptFollowReqFromNotif('${n.id}','${n.fromEmail}')"
+          style="flex:1;padding:7px 0;border-radius:12px;background:#22c55e;color:#fff;border:none;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">
+          ✓ Accept
+        </button>
+        <button onclick="declineFollowReqFromNotif('${n.id}','${n.fromEmail}')"
+          style="flex:1;padding:7px 0;border-radius:12px;background:var(--card2);color:var(--sub);border:1px solid var(--border);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">
+          ✕ Decline
+        </button>
+      </div>` : '';
+    return `<div style="padding:12px 14px;border-radius:16px;background:${n.unread?'var(--card)':'transparent'};margin-bottom:8px;border:1px solid ${n.unread?'var(--border)':'transparent'};${n.unread?'box-shadow:0 2px 8px rgba(0,0,0,0.05);':''}" id="notif-${n.id}">
+      <div style="display:flex;align-items:flex-start;gap:12px;">
+        <div style="width:40px;height:40px;border-radius:50%;background:${n.bg||'rgba(99,102,241,0.1)'};display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">${n.icon||'🔔'}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13px;color:var(--text);line-height:1.5;">${n.text}</div>
+          <div style="font-size:11px;color:var(--sub);margin-top:3px;">${n.time||''}</div>
+          ${actionBtns}
+        </div>
+        ${n.unread?'<div style="width:8px;height:8px;border-radius:50%;background:#6366f1;flex-shrink:0;margin-top:4px;"></div>':''}
+        <button onclick="dismissNotif('${n.id}')" style="flex-shrink:0;background:none;border:none;cursor:pointer;font-size:18px;color:var(--sub);padding:2px;line-height:1;">×</button>
       </div>
-      ${n.unread ? '<div style="width:8px;height:8px;border-radius:50%;background:#6366f1;flex-shrink:0;"></div>' : ''}
-      <button onclick="dismissNotif('${n.id}')" style="flex-shrink:0;background:none;border:none;cursor:pointer;font-size:16px;color:var(--sub);padding:4px;line-height:1;">×</button>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 
 function dismissNotif(id) {
@@ -2071,6 +2088,25 @@ function dismissNotif(id) {
   if (el) { el.style.opacity='0'; el.style.transform='translateX(20px)'; el.style.transition='all .2s'; setTimeout(()=>el.remove(), 200); }
   _localNotifs = _localNotifs.filter(n => n.id !== id);
   saveLocalNotifs(); updateNotifBadge();
+}
+
+function acceptFollowReqFromNotif(notifId, fromEmail) {
+  acceptFollowRequest(fromEmail);
+  // Replace notification with accepted state
+  const el = document.getElementById('notif-'+notifId);
+  if (el) {
+    const users = getUsers();
+    const u = users[fromEmail] || users[fromEmail.toLowerCase()] || {};
+    el.querySelector('div[style*="display:flex"]').innerHTML = `
+      <div style="width:40px;height:40px;border-radius:50%;background:rgba(34,197,94,0.1);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">✅</div>
+      <div style="flex:1;"><div style="font-size:13px;color:var(--text);">You accepted <b>${escHtml(displayName(u))}</b>'s follow request. You're now friends!</div></div>`;
+  }
+  _localNotifs = _localNotifs.map(n => n.id===notifId ? {...n, type:'follow_accepted', unread:false} : n);
+  saveLocalNotifs(); updateNotifBadge();
+}
+function declineFollowReqFromNotif(notifId, fromEmail) {
+  declineFollowRequest(fromEmail);
+  dismissNotif(notifId);
 }
 
 function markAllNotifsRead() {
@@ -2172,6 +2208,14 @@ function declineFollowRequest(fromEmail){
   dbSet(K.FOLLOW_REQS,reqs);
   if(_fbReady&&_fbDb) _fbDb.ref('sianap/'+K.FOLLOW_REQS).set(reqs).catch(()=>{});
   toast('Request declined','info');
+}
+function cancelFollowRequest(targetEmail){
+  const me=sesRead(); if(!me) return;
+  const reqs=getFollowReqs();
+  if(reqs[targetEmail]) reqs[targetEmail]=reqs[targetEmail].filter(e=>e!==me.email);
+  dbSet(K.FOLLOW_REQS,reqs);
+  if(_fbReady&&_fbDb) _fbDb.ref('sianap/'+K.FOLLOW_REQS).set(reqs).catch(()=>{});
+  toast('Follow request cancelled','info');
 }
 function getFollowers(email){ return Object.entries(getFollows()).filter(([k,v])=>v.includes(email)).map(([k])=>k); }
 function isFollowing(me,target){ return getFollowing(me).includes(target); }
@@ -2773,79 +2817,92 @@ function updateLimit(v){
 // ═══════════════════════════════════════════════════════════════════
 let _searchTimer;
 function liveUserSearch(val){
-  const box=document.getElementById('user-search-results'); if(!box) return;
-  const raw=(val||'').trim();
-  // Show all users when box is focused with no/little input
-  const q=raw.startsWith('@')?raw.slice(1):raw;
+  const box = document.getElementById('user-search-results'); if (!box) return;
+  const raw = (val||'').trim();
+  const q = raw.startsWith('@') ? raw.slice(1) : raw;
   clearTimeout(_searchTimer);
 
-  const runSearch=()=>{
-    const me=sesRead();
-    const reqs=getFollowReqs();
-    const allUsers=Object.values(getUsers()).filter(u=>{
-      if(!u||!u.email) return false;
-      if(me&&u.email.toLowerCase()===me.email.toLowerCase()) return false;
-      if(!q) return true; // show everyone when no query
-      const ql=q.toLowerCase();
+  const runSearch = () => {
+    const me = sesRead();
+    const reqs = getFollowReqs();   // { targetEmail: [senderEmails] }
+    const allUsers = Object.values(getUsers()).filter(u => {
+      if (!u || !u.email) return false;
+      if (me && u.email.toLowerCase() === me.email.toLowerCase()) return false;
+      if (!q) return true;
+      const ql = q.toLowerCase();
       return (u.name||'').toLowerCase().includes(ql)
-          ||(u.username||'').toLowerCase().includes(ql)
-          ||u.email.toLowerCase().startsWith(ql)
-          ||u.email.split('@')[0].toLowerCase().includes(ql);
-    }).slice(0,20);
+          || (u.username||'').toLowerCase().includes(ql)
+          || u.email.toLowerCase().startsWith(ql)
+          || u.email.split('@')[0].toLowerCase().includes(ql);
+    }).slice(0, 30);
 
-    box.style.display='block';
-    if(!allUsers.length){
-      box.innerHTML='<div style="padding:14px 16px;text-align:center;color:var(--sub);font-size:13px;">No users found<br><span style="font-size:11px;">Try a different name or @username</span></div>';
+    box.style.display = 'block';
+    if (!allUsers.length) {
+      box.innerHTML = '<div style="padding:14px 16px;text-align:center;color:var(--sub);font-size:13px;">No users found for "'+escHtml(raw||'everyone')+'"</div>';
       return;
     }
-    box.innerHTML=allUsers.map(u=>{
-      const following=me&&isFollowing(me.email,u.email);
-      const pendingReq=me&&(reqs[u.email]||[]).includes(me.email);
-      const hasMyRequest=me&&(reqs[me.email]||[]).includes(u.email);
-      const initials=(u.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)||'U';
-      const av=u.avatar
-        ?'<img src="'+escHtml(u.avatar)+'" style="width:44px;height:44px;border-radius:50%;object-fit:cover;flex-shrink:0;">'
-        :'<div style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;flex-shrink:0;">'+escHtml(initials)+'</div>';
-      // Follow button state
-      let followBtn='';
-      if(following){
-        followBtn='<button onclick="event.stopPropagation();toggleFollow(\''+escHtml(u.email)+'\')" style="padding:6px 12px;border-radius:20px;border:1.5px solid var(--border);background:var(--card2);color:var(--sub);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">Following</button>';
-      } else if(pendingReq){
-        // They sent me a request — show Accept/Decline
-        followBtn='<div style="display:flex;gap:4px;flex-shrink:0;">'
-          +'<button onclick="event.stopPropagation();acceptFollowRequest(\''+escHtml(u.email)+'\')" style="padding:6px 10px;border-radius:16px;background:#22c55e;color:#fff;border:none;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">Accept</button>'
-          +'<button onclick="event.stopPropagation();declineFollowRequest(\''+escHtml(u.email)+'\')" style="padding:6px 10px;border-radius:16px;background:var(--card2);color:var(--sub);border:1px solid var(--border);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">✕</button>'
+    box.innerHTML = allUsers.map(u => {
+      const following = me && isFollowing(me.email, u.email);
+      const theyFollowMe = me && isFollowing(u.email, me.email);
+      const isFriend = following && theyFollowMe;
+      // I sent them a request (my email is in reqs[u.email])
+      const iSentReq = me && (reqs[u.email]||[]).includes(me.email);
+      // They sent me a request (their email is in reqs[me.email])
+      const theySentReq = me && (reqs[me.email]||[]).includes(u.email);
+
+      const initials = (u.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)||'U';
+      const av = u.avatar
+        ? '<img src="'+escHtml(u.avatar)+'" style="width:44px;height:44px;border-radius:50%;object-fit:cover;flex-shrink:0;">'
+        : '<div style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#fff;flex-shrink:0;">'+escHtml(initials)+'</div>';
+
+      let actionBtns = '';
+      if (isFriend) {
+        // Mutual follow = Friends
+        actionBtns = '<span style="padding:5px 10px;border-radius:20px;background:rgba(34,197,94,0.1);color:#22c55e;font-size:11px;font-weight:700;border:1.5px solid rgba(34,197,94,0.3);">👥 Friends</span>';
+      } else if (following) {
+        actionBtns = '<button onclick="event.stopPropagation();toggleFollow(\''+escHtml(u.email)+'\');liveUserSearch(\''+escHtml(raw)+'\');" style="padding:6px 12px;border-radius:20px;border:1.5px solid var(--border);background:var(--card2);color:var(--sub);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">Following</button>';
+      } else if (iSentReq) {
+        // I sent a request — show "Requested" (greyed, not clickable)
+        actionBtns = '<button onclick="event.stopPropagation();cancelFollowRequest(\''+escHtml(u.email)+'\');" title="Cancel request" style="padding:6px 12px;border-radius:20px;border:1.5px dashed #6366f1;background:none;color:#6366f1;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">✓ Requested</button>';
+      } else if (theySentReq) {
+        // They sent me a request — Accept / Decline
+        actionBtns = '<div style="display:flex;gap:4px;flex-shrink:0;">'
+          +'<button onclick="event.stopPropagation();acceptFollowRequest(\''+escHtml(u.email)+'\');setTimeout(()=>liveUserSearch(\''+escHtml(raw)+'\'),300);" style="padding:6px 11px;border-radius:16px;background:#22c55e;color:#fff;border:none;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">Accept</button>'
+          +'<button onclick="event.stopPropagation();declineFollowRequest(\''+escHtml(u.email)+'\');setTimeout(()=>liveUserSearch(\''+escHtml(raw)+'\'),300);" style="padding:6px 9px;border-radius:16px;background:var(--card2);color:var(--sub);border:1px solid var(--border);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">✕</button>'
           +'</div>';
-      } else if(hasMyRequest){
-        followBtn='<button onclick="event.stopPropagation();" style="padding:6px 12px;border-radius:20px;border:1.5px dashed #6366f1;background:none;color:#6366f1;font-size:11px;font-weight:700;cursor:default;font-family:inherit;">Requested</button>';
       } else {
-        followBtn='<button onclick="event.stopPropagation();toggleFollow(\''+escHtml(u.email)+'\')" style="padding:6px 12px;border-radius:20px;border:1.5px solid #6366f1;background:#6366f1;color:#fff;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">Follow</button>';
+        // No relationship — show Follow button
+        actionBtns = '<button onclick="event.stopPropagation();toggleFollow(\''+escHtml(u.email)+'\');setTimeout(()=>liveUserSearch(\''+escHtml(raw)+'\'),300);" style="padding:6px 14px;border-radius:20px;border:1.5px solid #6366f1;background:#6366f1;color:#fff;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .15s;">+ Follow</button>';
       }
-      const chatBtn='<button onclick="event.stopPropagation();openChat(\''+escHtml(u.email)+'\')" title="Send message" style="padding:6px 10px;border-radius:20px;border:1.5px solid var(--border);background:var(--card2);color:var(--text);font-size:13px;cursor:pointer;margin-left:4px;">💬</button>';
-      return '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;" onmouseover="this.style.background=\'var(--card2)\'" onmouseout="this.style.background=\'\'" onclick="openUserProfile(\''+escHtml(u.email)+'\')">'
-        +av
-        +'<div style="flex:1;min-width:0;">'
-        +'<div style="font-size:14px;font-weight:700;color:var(--text);">'+escHtml(u.name||'User')+'</div>'
-        +'<div style="font-size:12px;color:#6366f1;font-weight:600;">'+escHtml(displayHandle(u))+'</div>'
-        +(u.location?'<div style="font-size:11px;color:var(--sub);">📍'+escHtml(u.location)+'</div>':'')
-        +'</div>'
-        +'<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">'+followBtn+chatBtn+'</div>'
-        +'</div>';
+
+      const chatBtn = '<button onclick="event.stopPropagation();openChat(\''+escHtml(u.email)+'\')" title="Message" style="width:32px;height:32px;border-radius:50%;border:1.5px solid var(--border);background:var(--card2);color:var(--text);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;">💬</button>';
+
+      return '<div style="display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;" onmouseover="this.style.background=\'var(--card2)\'" onmouseout="this.style.background=\'\'" onclick="openUserProfile(\''+escHtml(u.email)+'\')">'
+        + av
+        + '<div style="flex:1;min-width:0;">'
+        + '<div style="font-size:14px;font-weight:700;color:var(--text);">'+escHtml(u.name||'User')+(isFriend?' <span style="font-size:10px;color:#22c55e;background:rgba(34,197,94,0.1);padding:1px 6px;border-radius:8px;">friend</span>':'')+'</div>'
+        + '<div style="font-size:12px;color:#6366f1;font-weight:600;">'+escHtml(displayHandle(u))+'</div>'
+        + (u.location ? '<div style="font-size:11px;color:var(--sub);">📍'+escHtml(u.location)+'</div>' : '')
+        + '</div>'
+        + '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">'+actionBtns+chatBtn+'</div>'
+        + '</div>';
     }).join('');
   };
 
-  _searchTimer=setTimeout(()=>{
-    if(_fbReady&&_fbDb){
+  _searchTimer = setTimeout(() => {
+    if (_fbReady && _fbDb) {
       Promise.all([
         _fbDb.ref('sianap/'+K.USERS).once('value'),
         _fbDb.ref('sianap/'+K.FOLLOW_REQS).once('value'),
-      ]).then(([uSnap,rSnap])=>{
-        const uv=uSnap.val(); if(uv) localStorage.setItem(K.USERS,JSON.stringify(uv));
-        const rv=rSnap.val(); if(rv) localStorage.setItem(K.FOLLOW_REQS,JSON.stringify(rv));
+        _fbDb.ref('sianap/'+K.FOLLOWS).once('value'),
+      ]).then(([uSnap, rSnap, fSnap]) => {
+        const uv = uSnap.val(); if (uv) localStorage.setItem(K.USERS, JSON.stringify(uv));
+        const rv = rSnap.val(); if (rv) localStorage.setItem(K.FOLLOW_REQS, JSON.stringify(rv));
+        const fv = fSnap.val(); if (fv) localStorage.setItem(K.FOLLOWS, JSON.stringify(fv));
         runSearch();
       }).catch(runSearch);
     } else { runSearch(); }
-  },200);
+  }, 200);
 }
 document.addEventListener('click',e=>{
   const box=document.getElementById('user-search-results'),inp=document.getElementById('user-search-input');
@@ -4019,6 +4076,79 @@ function closeImagePicker(){ const p=document.getElementById('img-source-picker'
 //  LIVE CHAT
 // ═══════════════════════════════════════════════════════════════════
 let _chatTarget = null;
+let _inboxOpen = false;
+
+function openChatInbox() {
+  const me = sesRead(); if (!me) { toast('Sign in to chat','warn'); return; }
+  _inboxOpen = true;
+  if (!document.getElementById('chat-modal')) buildChatModal();
+  // Show inbox view inside chat modal
+  document.getElementById('chat-modal').style.display = 'flex';
+  document.getElementById('chat-header').style.display = 'flex';
+  document.getElementById('chat-inbox-header').style.display = 'flex';
+  document.getElementById('chat-messages-area').style.display = 'none';
+  document.getElementById('chat-input-area').style.display = 'none';
+  document.getElementById('chat-inbox-content').style.display = 'flex';
+  document.getElementById('chat-header-title').textContent = '💬 Messages';
+  renderChatInbox();
+}
+
+function renderChatInbox() {
+  const me = sesRead(); if (!me) return;
+  const inboxEl = document.getElementById('chat-inbox-content'); if (!inboxEl) return;
+  const users = getUsers();
+  const conversations = [];
+
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key || !key.startsWith('snp_chat_')) continue;
+    const chatKey = key.replace('snp_chat_','');
+    const parts = chatKey.split('__');
+    const otherUser = Object.values(users).find(u => {
+      if (!u || !u.email || u.email.toLowerCase() === me.email.toLowerCase()) return false;
+      return parts.includes(u.email.replace(/[.@]/g,'_').toLowerCase());
+    });
+    if (!otherUser) continue;
+    const msgs = JSON.parse(localStorage.getItem(key)||'[]');
+    const last = msgs[msgs.length-1];
+    if (last) conversations.push({ u: otherUser, last });
+  }
+
+  if (!conversations.length) {
+    inboxEl.innerHTML = '<div style="text-align:center;padding:40px 24px;color:var(--sub);width:100%;"><div style="font-size:40px;margin-bottom:12px;">💬</div><div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:6px;">No messages yet</div><div style="font-size:13px;">Find a user and tap 💬 to start a conversation</div></div>';
+    return;
+  }
+
+  conversations.sort((a,b) => b.last.ts - a.last.ts);
+
+  inboxEl.innerHTML = conversations.map(conv => {
+    const u = conv.u;
+    const initials = (u.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)||'U';
+    const avHtml = u.avatar
+      ? '<img src="' + u.avatar + '" style="width:46px;height:46px;border-radius:50%;object-fit:cover;flex-shrink:0;">' 
+      : '<div style="width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#fff;flex-shrink:0;">' + initials + '</div>';
+    const isMine = conv.last.from === me.email;
+    const preview = (isMine ? 'You: ' : '') + (conv.last.text||"").slice(0,40) + ((conv.last.text||"").length > 40 ? '…' : '');
+    // Use data-email to avoid any quote issues in onclick
+    return '<div class="inbox-row" data-email="' + u.email + '" style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer;width:100%;box-sizing:border-box;transition:background .15s;">' 
+      + avHtml
+      + '<div style="flex:1;min-width:0;">' 
+      + '<div style="display:flex;justify-content:space-between;align-items:baseline;">' 
+      + '<span style="font-size:14px;font-weight:700;color:var(--text);">' + escHtml(displayName(u)) + '</span>'
+      + '<span style="font-size:11px;color:var(--sub);">' + rtTimeAgo(conv.last.ts) + '</span>'
+      + '</div>'
+      + '<div style="font-size:12px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(preview) + '</div>'
+      + '</div></div>';
+  }).join('');
+
+  // Attach click listeners after render (avoids onclick quote issues)
+  inboxEl.querySelectorAll('.inbox-row').forEach(row => {
+    row.addEventListener('mouseover', () => row.style.background = 'var(--card2)');
+    row.addEventListener('mouseout', () => row.style.background = '');
+    row.addEventListener('click', () => openChat(row.dataset.email));
+  });
+}
+
 let _chatListener = null;
 
 function getChatKey(a, b) {
@@ -4027,35 +4157,50 @@ function getChatKey(a, b) {
 function openChat(targetEmail) {
   const me = sesRead(); if (!me) { toast('Sign in to chat','warn'); return; }
   _chatTarget = targetEmail;
+  _inboxOpen = false;
+  if (!document.getElementById('chat-modal')) buildChatModal();
+  const modal = document.getElementById('chat-modal');
+  modal.style.display = 'flex';
+
+  // Switch to conversation view
+  document.getElementById('chat-inbox-header').style.display = 'none';
+  document.getElementById('chat-inbox-content').style.display = 'none';
+  document.getElementById('chat-messages-area').style.display = 'flex';
+  document.getElementById('chat-messages-area').style.flexDirection = 'column';
+  document.getElementById('chat-input-area').style.display = 'flex';
+
   const users = getUsers();
   const target = users[targetEmail] || users[targetEmail.toLowerCase()] || {};
-  const modal = document.getElementById('chat-modal');
-  if (!modal) { buildChatModal(); }
-  document.getElementById('chat-modal').style.display = 'flex';
-  document.getElementById('chat-target-name').textContent = displayName(target) || targetEmail.split('@')[0];
+  document.getElementById('chat-header-title').textContent = displayName(target) || targetEmail.split('@')[0];
   document.getElementById('chat-target-handle').textContent = displayHandle(target);
+  const initials = (target.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)||'U';
   const av = target.avatar
     ? '<img src="'+escHtml(target.avatar)+'" style="width:36px;height:36px;border-radius:50%;object-fit:cover;">'
-    : '<div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;">'
-      + escHtml((target.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)) + '</div>';
+    : '<div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;">'+escHtml(initials)+'</div>';
   document.getElementById('chat-target-av').innerHTML = av;
+  document.getElementById('chat-messages-area').innerHTML = '';
   loadChatMessages();
 }
 function buildChatModal() {
+  if (document.getElementById('chat-modal')) return;
   const el = document.createElement('div');
   el.id = 'chat-modal';
-  el.style.cssText = 'display:none;position:fixed;inset:0;z-index:9999;flex-direction:column;background:var(--bg);';
+  el.style.cssText = 'display:none;position:fixed;inset:0;z-index:9999;flex-direction:column;background:var(--bg);max-width:var(--max-feed);margin:0 auto;';
   el.innerHTML = `
-    <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--card);">
-      <button onclick="closeChat()" style="background:none;border:none;cursor:pointer;font-size:20px;color:var(--sub);padding:4px;">←</button>
+    <div id="chat-header" style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--card);flex-shrink:0;">
+      <button onclick="closeChatOrBack()" style="background:none;border:none;cursor:pointer;font-size:20px;color:var(--sub);padding:4px;line-height:1;">←</button>
       <div id="chat-target-av"></div>
       <div style="flex:1;">
-        <div id="chat-target-name" style="font-size:15px;font-weight:700;color:var(--text);"></div>
+        <div id="chat-header-title" style="font-size:15px;font-weight:700;color:var(--text);">Messages</div>
         <div id="chat-target-handle" style="font-size:12px;color:var(--sub);"></div>
       </div>
     </div>
-    <div id="chat-messages" style="flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:8px;"></div>
-    <div style="display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--border);background:var(--card);">
+    <div id="chat-inbox-header" style="display:none;padding:8px 16px 4px;background:var(--bg);">
+      <div style="font-size:12px;color:var(--sub);font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Recent conversations</div>
+    </div>
+    <div id="chat-inbox-content" style="display:none;flex-direction:column;flex:1;overflow-y:auto;"></div>
+    <div id="chat-messages-area" style="display:none;flex:1;overflow-y:auto;padding:12px 16px;flex-direction:column;gap:8px;"></div>
+    <div id="chat-input-area" style="display:none;gap:8px;padding:10px 12px;border-top:1px solid var(--border);background:var(--card);align-items:flex-end;">
       <textarea id="chat-input" placeholder="Type a message…" rows="1"
         style="flex:1;padding:10px 14px;border-radius:22px;border:1.5px solid var(--border);background:var(--card2);color:var(--text);font-size:14px;font-family:inherit;outline:none;resize:none;box-sizing:border-box;max-height:100px;"
         onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChatMessage();}"></textarea>
@@ -4066,14 +4211,12 @@ function buildChatModal() {
 function loadChatMessages() {
   const me = sesRead(); if (!me || !_chatTarget) return;
   const key = getChatKey(me.email, _chatTarget);
-  const msgEl = document.getElementById('chat-messages');
+  const msgEl = document.getElementById('chat-messages-area');
   if (!msgEl) return;
 
-  // Load from localStorage first
   const cached = JSON.parse(localStorage.getItem('snp_chat_'+key)||'[]');
   renderChatMessages(cached);
 
-  // Subscribe Firebase listener
   if (_chatListener) { try { _chatListener(); } catch(e){} _chatListener=null; }
   if (_fbReady && _fbDb) {
     const ref = _fbDb.ref('sianap/snp_chat/'+key);
@@ -4088,17 +4231,17 @@ function loadChatMessages() {
 }
 function renderChatMessages(msgs) {
   const me = sesRead();
-  const el = document.getElementById('chat-messages'); if (!el) return;
+  const el = document.getElementById('chat-messages-area'); if (!el) return;
   if (!msgs.length) {
-    el.innerHTML = '<div style="text-align:center;color:var(--sub);font-size:13px;margin:auto;">No messages yet. Say hello! 👋</div>';
+    el.innerHTML = '<div style="text-align:center;color:var(--sub);font-size:13px;padding:40px 24px;margin:auto;">No messages yet. Say hello! 👋</div>';
     return;
   }
   el.innerHTML = msgs.map(m => {
     const mine = m.from === me.email;
-    return '<div style="display:flex;justify-content:'+(mine?'flex-end':'flex-start')+';">'
-      +'<div style="max-width:72%;padding:9px 13px;border-radius:'+(mine?'18px 18px 4px 18px':'18px 18px 18px 4px')+';background:'+(mine?'#6366f1':'var(--card)')+';color:'+(mine?'#fff':'var(--text)')+';font-size:14px;line-height:1.5;word-break:break-word;">'
+    return '<div style="display:flex;justify-content:'+(mine?'flex-end':'flex-start')+';margin-bottom:2px;">'
+      +'<div style="max-width:72%;padding:9px 13px;border-radius:'+(mine?'18px 18px 4px 18px':'18px 18px 18px 4px')+';background:'+(mine?'#6366f1':'var(--card)')+';color:'+(mine?'#fff':'var(--text)')+';font-size:14px;line-height:1.5;word-break:break-word;box-shadow:0 1px 4px rgba(0,0,0,0.06);">'
       +escHtml(m.text)
-      +'<div style="font-size:10px;opacity:.6;margin-top:3px;text-align:right;">'+rtTimeAgo(m.ts)+'</div>'
+      +'<div style="font-size:10px;opacity:.55;margin-top:3px;text-align:right;">'+rtTimeAgo(m.ts)+(mine?' ✓':'')+'</div>'
       +'</div></div>';
   }).join('');
   el.scrollTop = el.scrollHeight;
@@ -4122,6 +4265,26 @@ function sendChatMessage() {
     fbNotifyUser(_chatTarget,{id:'chat_'+msg.id,icon:'💬',bg:'rgba(99,102,241,0.1)',
       text:'<b>'+escHtml(displayName(me))+'</b>: '+escHtml(text.slice(0,60)),
       time:'Just now',unread:true,chatFrom:me.email});
+  }
+}
+function closeChatOrBack() {
+  if (!_inboxOpen && _chatTarget) {
+    // Go back to inbox
+    if (_chatListener) { try { _chatListener(); } catch(e){} _chatListener=null; }
+    _chatTarget = null;
+    _inboxOpen = true;
+    const modal = document.getElementById('chat-modal');
+    if (!modal) return;
+    document.getElementById('chat-target-av').innerHTML = '';
+    document.getElementById('chat-header-title').textContent = '💬 Messages';
+    document.getElementById('chat-target-handle').textContent = '';
+    document.getElementById('chat-messages-area').style.display = 'none';
+    document.getElementById('chat-input-area').style.display = 'none';
+    document.getElementById('chat-inbox-header').style.display = 'flex';
+    document.getElementById('chat-inbox-content').style.display = 'flex';
+    renderChatInbox();
+  } else {
+    closeChat();
   }
 }
 function closeChat() {
@@ -4278,9 +4441,9 @@ Object.assign(window,{
   rtMeetupFilter,rtShowCreateMeetup,rtRenderMeetups,rtRsvpMeetup,rtCreateMeetup,rtDeleteMeetup,
   go,toggleDark,applyUser,enterApp,refreshProfileStats,showEditProfile,updateLimit,initWellness,
   initFirebase,fbSubscribeFeed,pushNotif,renderNotifList,dismissNotif,markAllNotifsRead,updateNotifBadge,
-  toggleFollow,acceptFollowRequest,declineFollowRequest,openChat,closeChat,sendChatMessage,
+  toggleFollow,acceptFollowRequest,declineFollowRequest,cancelFollowRequest,openChat,closeChat,closeChatOrBack,openChatInbox,sendChatMessage,acceptFollowReqFromNotif,declineFollowReqFromNotif,
   updateNotifBadge,
-  toggleFollow,acceptFollowRequest,declineFollowRequest,openChat,closeChat,sendChatMessage,
+  toggleFollow,acceptFollowRequest,declineFollowRequest,cancelFollowRequest,openChat,closeChat,closeChatOrBack,openChatInbox,sendChatMessage,acceptFollowReqFromNotif,declineFollowReqFromNotif,
 });
 
 </script>
