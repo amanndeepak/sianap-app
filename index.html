@@ -1389,7 +1389,7 @@ body.dark #chat-panel { background: var(--card); }
       <div class="adiv">or email</div>
 
       <div class="af"><label>FULL NAME</label>
-        <input type="text" id="rg-name" placeholder="Simran Kaur" autocomplete="name">
+        <input type="text" id="rg-name" placeholder="Simranjeet Kaur" autocomplete="name">
       </div>
       <div class="af"><label>USERNAME</label>
         <input type="text" id="rg-user" placeholder="simran_ai" autocomplete="off" autocapitalize="none" oninput="liveCheckUsername(this.value)">
@@ -1695,6 +1695,7 @@ body.dark #chat-panel { background: var(--card); }
         </div>
         <div style="padding-bottom:8px;display:flex;gap:8px;">
           <button onclick="openModal('editProfile')" style="padding:8px 18px;border-radius:20px;background:#6366f1;color:#fff;border:none;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">✏️ Edit Profile</button>
+          <button onclick="showDeleteAccountModal()" style="padding:8px 16px;border-radius:20px;background:none;color:#ef4444;border:1.5px solid #ef4444;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">🗑️ Delete Account</button>
         </div>
       </div>
 
@@ -1962,6 +1963,40 @@ body.dark #chat-panel { background: var(--card); }
       </div>
     </div>
   </aside>
+
+  <!-- ══ DELETE ACCOUNT MODAL ══ -->
+  <div id="delete-account-modal" style="display:none;position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:20px;">
+    <div style="background:var(--card);border-radius:24px;width:100%;max-width:420px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.3);">
+      <!-- Header -->
+      <div style="padding:24px 24px 0;text-align:center;">
+        <div style="font-size:48px;margin-bottom:12px;">⚠️</div>
+        <div style="font-size:20px;font-weight:800;color:#ef4444;margin-bottom:8px;">Delete Account</div>
+        <div style="font-size:13px;color:var(--sub);line-height:1.6;">This will permanently delete your account and all your data. <b>This cannot be undone.</b></div>
+      </div>
+      <!-- Account info preview -->
+      <div id="delete-account-info" style="margin:20px 24px;padding:14px 16px;background:var(--card2);border-radius:14px;border:1px solid var(--border);">
+        <!-- filled by JS -->
+      </div>
+      <!-- Confirm password -->
+      <div style="padding:0 24px 8px;">
+        <label style="font-size:11px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">Confirm your password to delete</label>
+        <div style="position:relative;">
+          <input type="password" id="delete-confirm-pw" placeholder="Enter your password"
+            style="width:100%;padding:11px 14px;border-radius:12px;border:1.5px solid var(--border);background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;outline:none;box-sizing:border-box;"
+            oninput="validateDeletePw(this.value)">
+        </div>
+        <div id="delete-pw-err" style="font-size:12px;color:#ef4444;margin-top:5px;min-height:16px;font-weight:600;"></div>
+      </div>
+      <!-- Actions -->
+      <div style="display:flex;gap:10px;padding:8px 24px 24px;">
+        <button onclick="closeDeleteModal()" style="flex:1;padding:12px;border-radius:14px;background:var(--card2);color:var(--text);border:1px solid var(--border);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;">Cancel</button>
+        <button id="btn-confirm-delete" onclick="confirmDeleteAccount()" disabled
+          style="flex:1;padding:12px;border-radius:14px;background:#ef4444;color:#fff;border:none;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;opacity:.4;transition:opacity .2s;">
+          Delete Forever
+        </button>
+      </div>
+    </div>
+  </div>
 
 </div><!-- /app -->
 
@@ -5329,6 +5364,132 @@ function initChatPanel() {
   });
 }
 
+
+// ════════════════════════════════════════════
+//  DELETE ACCOUNT
+// ════════════════════════════════════════════
+function showDeleteAccountModal() {
+  const me = sesRead(); if (!me) return;
+  // Fill in account info preview
+  const info = document.getElementById('delete-account-info');
+  if (info) {
+    info.innerHTML = ''
+      + '<div style="display:flex;flex-direction:column;gap:8px;">'
+      + '<div style="display:flex;align-items:center;gap:10px;">'
+      + '<span style="font-size:18px;">👤</span>'
+      + '<div><div style="font-size:13px;font-weight:700;color:var(--text);">' + escHtml(me.name||'') + '</div>'
+      + '<div style="font-size:12px;color:#6366f1;font-weight:600;">@' + escHtml(me.username||me.email.split('@')[0]) + '</div></div>'
+      + '</div>'
+      + '<div style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--sub);"><span>✉️</span>' + escHtml(me.email) + '</div>'
+      + (me.phone ? '<div style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--sub);"><span>📱</span>' + escHtml(me.phone) + '</div>' : '')
+      + '</div>';
+  }
+  // Reset state
+  const pwInp = document.getElementById('delete-confirm-pw');
+  const errEl = document.getElementById('delete-pw-err');
+  const btn = document.getElementById('btn-confirm-delete');
+  if (pwInp) pwInp.value = '';
+  if (errEl) errEl.textContent = '';
+  if (btn) { btn.disabled = true; btn.style.opacity = '.4'; }
+  document.getElementById('delete-account-modal').style.display = 'flex';
+  setTimeout(() => { if (pwInp) pwInp.focus(); }, 200);
+}
+
+function closeDeleteModal() {
+  document.getElementById('delete-account-modal').style.display = 'none';
+}
+
+function validateDeletePw(val) {
+  const me = sesRead(); if (!me) return;
+  const errEl = document.getElementById('delete-pw-err');
+  const btn = document.getElementById('btn-confirm-delete');
+  if (!val) {
+    if (errEl) errEl.textContent = '';
+    if (btn) { btn.disabled = true; btn.style.opacity = '.4'; }
+    return;
+  }
+  const correct = hashPw(val) === me.pwHash;
+  if (errEl) {
+    errEl.textContent = correct ? '' : '✗ Incorrect password';
+    errEl.style.color = '#ef4444';
+  }
+  if (btn) {
+    btn.disabled = !correct;
+    btn.style.opacity = correct ? '1' : '.4';
+    btn.style.cursor = correct ? 'pointer' : 'not-allowed';
+  }
+}
+
+function confirmDeleteAccount() {
+  const me = sesRead(); if (!me) return;
+  const pw = (document.getElementById('delete-confirm-pw').value||'');
+  if (hashPw(pw) !== me.pwHash) { toast('Incorrect password','err'); return; }
+  const btn = document.getElementById('btn-confirm-delete');
+  if (btn) { btn.textContent = 'Deleting…'; btn.disabled = true; }
+
+  const doDelete = () => {
+    const email = me.email;
+    const safeKey = email.replace(/[.@]/g,'_').toLowerCase();
+
+    // 1. Remove from users
+    const users = dbGet(K.USERS) || {};
+    delete users[email]; delete users[email.toLowerCase()]; delete users[safeKey];
+    dbSet(K.USERS, users);
+
+    // 2. Remove their posts
+    const posts = getPosts().filter(p => p.author !== email && p.author !== email.toLowerCase());
+    dbSet(K.POSTS, posts);
+
+    // 3. Remove from follows / follow requests
+    const follows = getFollows();
+    delete follows[email]; delete follows[email.toLowerCase()];
+    Object.keys(follows).forEach(k => {
+      if (Array.isArray(follows[k])) follows[k] = follows[k].filter(e => e !== email);
+    });
+    dbSet(K.FOLLOWS, follows);
+
+    const reqs = getFollowReqs();
+    delete reqs[email]; delete reqs[email.toLowerCase()];
+    Object.keys(reqs).forEach(k => {
+      if (Array.isArray(reqs[k])) reqs[k] = reqs[k].filter(e => e !== email);
+    });
+    dbSet(K.FOLLOW_REQS, reqs);
+
+    // 4. Remove from Firebase
+    if (_fbReady && _fbDb) {
+      _fbDb.ref('sianap/'+K.USERS+'/'+safeKey).remove();
+      // Remove their posts from Firebase
+      _fbDb.ref('sianap/'+K.POSTS).once('value').then(snap => {
+        const val = snap.val() || {};
+        Object.entries(val).forEach(([k, p]) => {
+          if (p && (p.author === email || p.author === email.toLowerCase()))
+            _fbDb.ref('sianap/'+K.POSTS+'/'+k).remove();
+        });
+      }).catch(()=>{});
+      // Remove presence
+      _fbDb.ref('sianap/presence/'+safeKey).remove();
+    }
+
+    // 5. Clear session + local storage keys belonging to user
+    sesClear();
+    ['snp_session','snp_notifs_local','_knownUsers'].forEach(k => localStorage.removeItem(k));
+
+    // 6. Show farewell and redirect to auth
+    closeDeleteModal();
+    toast('Account deleted. Goodbye! 👋','ok',3000);
+    setTimeout(() => {
+      // Reload to auth screen
+      document.getElementById('auth-screen').classList.remove('gone');
+      document.getElementById('app').classList.remove('on');
+      hideChatBubble();
+      stopPresence();
+    }, 1200);
+  };
+
+  // Small delay for UX
+  setTimeout(doDelete, 600);
+}
+
 Object.assign(window,{
   goPanel,toast,eyeToggle,liveCheckUsername,liveCheckPw,setBtnLoading,
   doLogin,doRegister,doForgot,socialAuth,sendOTP,otpNext,otpBack,verifyOTP,
@@ -5344,9 +5505,9 @@ Object.assign(window,{
   rtMeetupFilter,rtShowCreateMeetup,rtRenderMeetups,rtRsvpMeetup,rtCreateMeetup,rtDeleteMeetup,
   go,toggleDark,applyUser,enterApp,refreshProfileStats,showEditProfile,updateLimit,initWellness,
   initFirebase,fbSubscribeFeed,pushNotif,renderNotifList,dismissNotif,markAllNotifsRead,updateNotifBadge,
-  toggleFollow,acceptFollowRequest,declineFollowRequest,cancelFollowRequest,openChat,closeChat,closeChatOrBack,openChatInbox,sendChatMessage,acceptFollowReqFromNotif,declineFollowReqFromNotif,showChatBubble,hideChatBubble,updateChatBubbleBadge,panelOpenChat,panelBackToInbox,panelSendMessage,initChatPanel,openChatPanel,closeChatPanel,toggleChatPanel,chatPanelBack,openPanelChat,sendPanelMessage,openChat,openChatInbox,
+  toggleFollow,acceptFollowRequest,declineFollowRequest,cancelFollowRequest,openChat,closeChat,closeChatOrBack,openChatInbox,sendChatMessage,acceptFollowReqFromNotif,declineFollowReqFromNotif,showChatBubble,hideChatBubble,updateChatBubbleBadge,panelOpenChat,panelBackToInbox,panelSendMessage,initChatPanel,showDeleteAccountModal,closeDeleteModal,validateDeletePw,confirmDeleteAccount,openChatPanel,closeChatPanel,toggleChatPanel,chatPanelBack,openPanelChat,sendPanelMessage,openChat,openChatInbox,
   updateNotifBadge,
-  toggleFollow,acceptFollowRequest,declineFollowRequest,cancelFollowRequest,openChat,closeChat,closeChatOrBack,openChatInbox,sendChatMessage,acceptFollowReqFromNotif,declineFollowReqFromNotif,showChatBubble,hideChatBubble,updateChatBubbleBadge,panelOpenChat,panelBackToInbox,panelSendMessage,initChatPanel,openChatPanel,closeChatPanel,toggleChatPanel,chatPanelBack,openPanelChat,sendPanelMessage,openChat,openChatInbox,
+  toggleFollow,acceptFollowRequest,declineFollowRequest,cancelFollowRequest,openChat,closeChat,closeChatOrBack,openChatInbox,sendChatMessage,acceptFollowReqFromNotif,declineFollowReqFromNotif,showChatBubble,hideChatBubble,updateChatBubbleBadge,panelOpenChat,panelBackToInbox,panelSendMessage,initChatPanel,showDeleteAccountModal,closeDeleteModal,validateDeletePw,confirmDeleteAccount,openChatPanel,closeChatPanel,toggleChatPanel,chatPanelBack,openPanelChat,sendPanelMessage,openChat,openChatInbox,
 });
 
 </script>
