@@ -1270,9 +1270,8 @@ body.dark .settings-card > div { border-color:var(--border) !important; }
 body.dark #chat-panel { background: var(--card); }
 
 /* ══ MESSAGES PANEL (right side, desktop) ══ */
-.chat-panel {
+#chat-panel {
   width: var(--chat-panel-w);
-  flex-shrink: 0;
   position: fixed;
   top: var(--nav-h);
   right: 0;
@@ -1282,17 +1281,20 @@ body.dark #chat-panel { background: var(--card); }
   display: flex;
   flex-direction: column;
   z-index: 200;
-  transform: translateX(0);
+  transform: translateX(100%);       /* hidden by default */
   transition: transform .3s cubic-bezier(.22,1,.36,1);
 }
-.chat-panel.hidden { transform: translateX(100%); }
+#chat-panel.open { transform: translateX(0); }  /* shown when .open */
+.chat-panel-view { display:none; flex-direction:column; flex:1; min-height:0; overflow:hidden; }
+.chat-panel-view.active { display:flex; }
 @media(max-width:900px){
   .chat-panel { display:none; }
   .chat-bubble-mobile { display:flex !important; }
 }
 @media(min-width:901px){
   .chat-bubble-mobile { display:none !important; }
-  .app-main { margin-right: var(--chat-panel-w); }
+  /* app-main gets right margin only when panel is open */
+  body.chat-open .app-main { margin-right: var(--chat-panel-w); }
 }
 
 /* Online presence dot */
@@ -1862,7 +1864,7 @@ body.dark #chat-panel { background: var(--card); }
   </nav>
 
   <!-- ── FLOATING CHAT BUBBLE ── -->
-  <div id="chat-bubble" onclick="toggleChatPanel()"
+  <div id="chat-bubble"
     style="display:none;position:fixed;bottom:76px;right:16px;width:52px;height:52px;border-radius:50%;
            background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff;font-size:22px;cursor:pointer;
            box-shadow:0 4px 20px rgba(99,102,241,0.45);z-index:400;
@@ -1927,42 +1929,7 @@ body.dark #chat-panel { background: var(--card); }
 
   </div><!-- /chat-panel -->
 
-  <!-- ══ MESSAGES PANEL ══ -->
-  <aside class="chat-panel" id="chat-panel-sidebar">
-    <!-- Panel header: Inbox view -->
-    <div id="cps-inbox" class="panel-inbox">
-      <div style="padding:14px 16px 10px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);flex-shrink:0;">
-        <div style="font-size:15px;font-weight:800;color:var(--text);">💬 Messages</div>
-        <div id="cps-unread-badge" style="display:none;background:#f43f5e;color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;"></div>
-      </div>
-      <!-- Online users strip -->
-      <div id="cps-online-strip" style="padding:10px 12px 6px;border-bottom:1px solid var(--border);flex-shrink:0;">
-        <div style="font-size:10px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Online now</div>
-        <div id="cps-online-list" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
-      </div>
-      <!-- Conversation list -->
-      <div id="cps-conv-list" style="flex:1;overflow-y:auto;"></div>
-    </div>
 
-    <!-- Panel conversation view -->
-    <div id="cps-conv" class="panel-conv">
-      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--card);">
-        <button onclick="panelBackToInbox()" style="background:none;border:none;cursor:pointer;font-size:18px;color:var(--sub);padding:2px;line-height:1;">←</button>
-        <div id="cps-target-av" style="flex-shrink:0;"></div>
-        <div style="flex:1;min-width:0;">
-          <div id="cps-target-name" style="font-size:14px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
-          <div id="cps-target-status" style="font-size:11px;color:#22c55e;font-weight:600;"></div>
-        </div>
-      </div>
-      <div id="cps-messages" style="flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px;"></div>
-      <div style="display:flex;gap:8px;padding:8px 10px;border-top:1px solid var(--border);background:var(--card);align-items:flex-end;flex-shrink:0;">
-        <textarea id="cps-input" placeholder="Message…" rows="1"
-          style="flex:1;padding:8px 12px;border-radius:18px;border:1.5px solid var(--border);background:var(--card2);color:var(--text);font-size:13px;font-family:inherit;outline:none;resize:none;box-sizing:border-box;max-height:80px;line-height:1.4;"
-          onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();panelSendMessage();}"></textarea>
-        <button onclick="panelSendMessage()" style="width:36px;height:36px;border-radius:50%;background:#6366f1;color:#fff;border:none;font-size:16px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;">➤</button>
-      </div>
-    </div>
-  </aside>
 
   <!-- ══ DELETE ACCOUNT MODAL ══ -->
   <div id="delete-account-modal" style="display:none;position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:20px;">
@@ -1989,20 +1956,7 @@ body.dark #chat-panel { background: var(--card); }
       </div>
       <!-- Actions -->
       <div style="display:flex;gap:10px;padding:8px 24px 24px;">
-        <button onclick="closeDeleteModal()" style="flex:1;padding:12px;border-radius:14px;background:var(--card2);color:var(--text);border:1px solid var(--border);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;">Cancel</button>
-        <button id="btn-confirm-delete" onclick="confirmDeleteAccount()" disabled
-          style="flex:1;padding:12px;border-radius:14px;background:#ef4444;color:#fff;border:none;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;opacity:.4;transition:opacity .2s;">
-          Delete Forever
-        </button>
-      </div>
-    </div>
-  </div>
-
-</div><!-- /app -->
-
-<script>
-
-// ═══════════════════════════════════════════════════════════════════
+        <button onclick="closeDeleteModal()" style="flex:1;padding:12px;border-radius:14px;backg// ═══════════════════════════════════════════════════════════════════
 //  SIANAP v3  ·  REAL-TIME  ·  AI-powered  ·  Full profile modals
 // ═══════════════════════════════════════════════════════════════════
 
@@ -4444,11 +4398,63 @@ function closeImagePicker(){ const p=document.getElementById('img-source-picker'
 let _chatTarget = null;
 let _inboxOpen = false;
 
+function initDraggableBubble() {
+  const bubble = document.getElementById('chat-bubble');
+  if (!bubble || bubble._dragInited) return;
+  bubble._dragInited = true;
+
+  let dragging=false, moved=false, startX, startY, origLeft, origTop;
+
+  const press = (cx, cy) => {
+    dragging=true; moved=false;
+    startX=cx; startY=cy;
+    const r = bubble.getBoundingClientRect();
+    origLeft=r.left; origTop=r.top;
+    bubble.style.transition='none';
+    bubble.style.right='auto'; bubble.style.bottom='auto';
+    bubble.style.left=origLeft+'px'; bubble.style.top=origTop+'px';
+  };
+  const move = (cx, cy) => {
+    if (!dragging) return;
+    const dx=cx-startX, dy=cy-startY;
+    if (Math.abs(dx)>5||Math.abs(dy)>5) moved=true;
+    const nx = Math.max(8, Math.min(window.innerWidth-58,  origLeft+dx));
+    const ny = Math.max(8, Math.min(window.innerHeight-58, origTop+dy));
+    bubble.style.left=nx+'px'; bubble.style.top=ny+'px';
+  };
+  const release = () => {
+    if (!dragging) return;
+    dragging=false;
+    bubble.style.transition='box-shadow .2s, transform .2s';
+    // Snap to nearest horizontal edge
+    const r = bubble.getBoundingClientRect();
+    if (r.left + r.width/2 < window.innerWidth/2) {
+      bubble.style.left='12px'; bubble.style.right='auto';
+    } else {
+      bubble.style.left='auto'; bubble.style.right='12px';
+    }
+    if (!moved) {
+      // Tap: open chat panel
+      if (window.innerWidth > 900) openChatPanelSidebar();
+      else openChatInbox();
+    }
+  };
+
+  bubble.addEventListener('mousedown',  e=>{e.preventDefault(); press(e.clientX,e.clientY);});
+  document.addEventListener('mousemove',e=>move(e.clientX,e.clientY));
+  document.addEventListener('mouseup',  release);
+  bubble.addEventListener('touchstart', e=>{press(e.touches[0].clientX,e.touches[0].clientY);},{passive:true});
+  document.addEventListener('touchmove', e=>{if(dragging)move(e.touches[0].clientX,e.touches[0].clientY);},{passive:true});
+  document.addEventListener('touchend', release, {passive:true});
+}
+
 function showChatBubble() {
   const bubble = document.getElementById('chat-bubble');
   if (!bubble) return;
   bubble.style.display = 'flex';
   bubble.classList.add('show');
+  // Init draggable only once
+  if (!bubble._dragInited) { bubble._dragInited = true; initDraggableBubble(); }
 }
 function hideChatBubble() {
   const bubble = document.getElementById('chat-bubble');
@@ -4482,15 +4488,10 @@ function updateChatBubbleBadge() {
 
 function openChatInbox() {
   const me = sesRead(); if (!me) { toast('Sign in to chat','warn'); return; }
-  // On desktop, panel is always visible — just scroll to it
-  if (window.innerWidth > 900) {
-    const panel = document.getElementById('chat-panel-sidebar');
-    if (panel) panel.scrollIntoView({ behavior: 'smooth' });
-    return;
-  }
+  if (window.innerWidth > 900) { openChatPanelSidebar(); return; }
+  // Mobile: use full-screen modal
   _inboxOpen = true;
   if (!document.getElementById('chat-modal')) buildChatModal();
-  // Show inbox view inside chat modal
   document.getElementById('chat-modal').style.display = 'flex';
   document.getElementById('chat-header').style.display = 'flex';
   document.getElementById('chat-inbox-header').style.display = 'flex';
@@ -4836,6 +4837,23 @@ const snpAdmin = {
     if (_fbReady && _fbDb) _fbDb.ref('sianap/'+K.USERS+'/'+safeKey).set(user);
     console.log('✅ Released @'+username+' from', oldEmail);
     return 'Released @'+username;
+  },
+
+  // ⚠️ NUCLEAR: wipe ALL accounts and data
+  // Run in browser console: snpAdmin.wipeAll()
+  wipeAll: function() {
+    if (!confirm('⚠️ Delete ALL users, posts, and data permanently?')) return 'Cancelled';
+    if (!_fbReady || !_fbDb) {
+      localStorage.clear();
+      alert('localStorage cleared. No Firebase connection.');
+      return;
+    }
+    _fbDb.ref('sianap').remove().then(() => {
+      localStorage.clear();
+      console.log('✅ All Firebase + localStorage data wiped.');
+      alert('✅ All data wiped! Refresh the page to start fresh.');
+    }).catch(e => { console.error('Wipe failed:', e); alert('Error: ' + e.message); });
+    return 'Wiping... check console';
   }
 };
 window.snpAdmin = snpAdmin;
@@ -4863,7 +4881,8 @@ function closeChatPanel() {
   if (!panel) return;
   panel.classList.remove('open');
   document.body.classList.remove('chat-open');
-  // On wide screens just keep it visible but unmark open class
+  const bubble = document.getElementById('chat-bubble');
+  if (bubble) bubble.style.display = 'flex';
 }
 function toggleChatPanel() {
   const panel = document.getElementById('chat-panel');
@@ -5127,13 +5146,14 @@ let _presenceTimer = null;
 function startPresence() {
   const me = sesRead(); if (!me || !_fbReady || !_fbDb) return;
   const safeKey = me.email.replace(/[.@]/g,'_');
-  const ref = _fbDb.ref('sianap/presence/' + safeKey);
-
-  const setOnline = () => ref.set({ email: me.email, name: me.name||'', username: me.username||'', avatar: me.avatar||'', ts: Date.now() }).catch(()=>{});
+  const ref = _fbDb.ref('sianap/presence/'+safeKey);
+  const setOnline = () => ref.set({
+    email:me.email, name:me.name||'', username:me.username||'',
+    avatar:me.avatar||'', ts:Date.now()
+  }).catch(()=>{});
   setOnline();
-  // Refresh every 45s so others see us online
-  _presenceTimer = setInterval(setOnline, 45000);
-  // On disconnect remove presence
+  clearInterval(_presenceTimer);
+  _presenceTimer = setInterval(setOnline, 8000); // every 8s
   ref.onDisconnect().remove();
 }
 
@@ -5147,32 +5167,53 @@ function stopPresence() {
 
 function subscribePresence() {
   if (!_fbReady || !_fbDb) return;
+  let _cache = {};
   _fbDb.ref('sianap/presence').on('value', snap => {
-    const val = snap.val() || {};
-    const now = Date.now();
-    const me = sesRead();
-    // Filter to users online in last 90s
-    const online = Object.values(val).filter(u => u && u.email && u.ts && (now - u.ts) < ONLINE_TTL
-      && (!me || u.email.toLowerCase() !== me.email.toLowerCase()));
-    renderOnlineUsers(online);
+    _cache = snap.val() || {};
+    _tickPresence(_cache);
   });
+  // Every second: drop anyone whose ts expired (gone offline)
+  setInterval(() => _tickPresence(_cache), 1000);
+}
+
+function _tickPresence(val) {
+  const now = Date.now();
+  const me  = sesRead();
+  const online = Object.values(val).filter(u =>
+    u && u.email && u.ts && (now - u.ts) < ONLINE_TTL &&
+    (!me || u.email.toLowerCase() !== me.email.toLowerCase())
+  );
+  renderOnlineUsers(online);
+}
+
+function reRenderOnline(val) {
+  const now = Date.now();
+  const me = sesRead();
+  const online = Object.values(val).filter(u =>
+    u && u.email && u.ts && (now - u.ts) < ONLINE_TTL &&
+    (!me || u.email.toLowerCase() !== me.email.toLowerCase())
+  );
+  renderOnlineUsers(online);
 }
 
 function renderOnlineUsers(online) {
-  const el = document.getElementById('cps-online-list'); if (!el) return;
+  const el = document.getElementById('cp-online-users'); if (!el) return;
   if (!online.length) {
-    el.innerHTML = '<span style="font-size:11px;color:var(--sub);">No one online right now</span>';
+    el.innerHTML = '<div style="color:var(--sub);font-size:12px;padding:4px 0;">No one online yet</div>';
     return;
   }
   el.innerHTML = online.map(u => {
     const initials = (u.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)||'U';
     const av = u.avatar
-      ? '<img src="'+escHtml(u.avatar)+'" style="width:32px;height:32px;border-radius:50%;object-fit:cover;">'
-      : '<div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;">'+escHtml(initials)+'</div>';
-    return '<div onclick="panelOpenChat(\''+escHtml(u.email)+'\')" title="'+escHtml(u.name||u.email)+'" style="position:relative;cursor:pointer;">'
-      + av
-      + '<span style="position:absolute;bottom:0;right:0;width:9px;height:9px;border-radius:50%;background:#22c55e;border:2px solid var(--bg);"></span>'
-      + '</div>';
+      ? '<img src="'+escHtml(u.avatar)+'" style="width:36px;height:36px;border-radius:50%;object-fit:cover;">'
+      : '<div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;">'+escHtml(initials)+'</div>';
+    return '<div onclick="openPanelChat(\''+escHtml(u.email)+'\')" title="'+escHtml(u.name||u.email)+'" style="display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;flex-shrink:0;">'
+      +'<div style="position:relative;">'
+      +av
+      +'<span style="position:absolute;bottom:1px;right:1px;width:9px;height:9px;border-radius:50%;background:#22c55e;border:2px solid var(--bg);"></span>'
+      +'</div>'
+      +'<span style="font-size:10px;color:var(--sub);max-width:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+escHtml((u.name||u.email).split(' ')[0])+'</span>'
+      +'</div>';
   }).join('');
 }
 
@@ -5351,17 +5392,43 @@ function renderPanelInbox() {
   });
 }
 
+function closeChatPanel() {
+  const panel = document.getElementById('chat-panel-sidebar');
+  if (panel) {
+    panel.style.transform = 'translateX(100%)';
+    panel.style.pointerEvents = 'none';
+  }
+  // Show the chat bubble when panel closes
+  const bubble = document.getElementById('chat-bubble');
+  if (bubble) bubble.style.display = 'flex';
+}
+
+function openChatPanelSidebar() {
+  const panel = document.getElementById('chat-panel');
+  if (!panel) return;
+  panel.classList.add('open');
+  document.body.classList.add('chat-open');
+  if (window.innerWidth > 900) {
+    const bubble = document.getElementById('chat-bubble');
+    if (bubble) bubble.style.display = 'none';
+  }
+  showCpInbox();
+}
+
 function initChatPanel() {
-  renderPanelInbox();
+  // Refresh conversations every 1 second
+  setInterval(() => {
+    if (!_panelTarget) renderCpConversations();
+  }, 1000);
   subscribePresence();
   startPresence();
-  // Subscribe to follow requests in panel too
-  const me = sesRead(); if (!me || !_fbReady || !_fbDb) return;
-  _fbDb.ref('sianap/snp_chat').on('child_changed', snap => {
-    // Refresh inbox when any chat changes
-    if (!_panelTarget) renderPanelInbox();
-    updateChatBubbleBadge();
-  });
+  renderCpConversations();
+  if (_fbReady && _fbDb) {
+    _fbDb.ref('sianap/snp_chat').on('child_changed', () => {
+      if (!_panelTarget) renderCpConversations();
+      updateChatBubbleBadge();
+    });
+  }
 }
 
 
@@ -5425,79 +5492,254 @@ function confirmDeleteAccount() {
   const pw = (document.getElementById('delete-confirm-pw').value||'');
   if (hashPw(pw) !== me.pwHash) { toast('Incorrect password','err'); return; }
   const btn = document.getElementById('btn-confirm-delete');
-  if (btn) { btn.textContent = 'Deleting…'; btn.disabled = true; }
+  if (btn) { btn.textContent = 'Deleting…'; btn.disabled = true; btn.style.opacity = '.6'; }
 
-  const doDelete = () => {
-    const email = me.email;
-    const safeKey = email.replace(/[.@]/g,'_').toLowerCase();
+  const email = me.email;
+  const safeKey = email.replace(/[.@]/g,'_').toLowerCase();
 
-    // 1. Remove from users
-    const users = dbGet(K.USERS) || {};
-    delete users[email]; delete users[email.toLowerCase()]; delete users[safeKey];
-    dbSet(K.USERS, users);
-
-    // 2. Remove their posts
-    const posts = getPosts().filter(p => p.author !== email && p.author !== email.toLowerCase());
-    dbSet(K.POSTS, posts);
-
-    // 3. Remove from follows / follow requests
-    const follows = getFollows();
-    delete follows[email]; delete follows[email.toLowerCase()];
-    Object.keys(follows).forEach(k => {
-      if (Array.isArray(follows[k])) follows[k] = follows[k].filter(e => e !== email);
-    });
-    dbSet(K.FOLLOWS, follows);
-
-    const reqs = getFollowReqs();
-    delete reqs[email]; delete reqs[email.toLowerCase()];
-    Object.keys(reqs).forEach(k => {
-      if (Array.isArray(reqs[k])) reqs[k] = reqs[k].filter(e => e !== email);
-    });
-    dbSet(K.FOLLOW_REQS, reqs);
-
-    // 4. Remove from Firebase
-    if (_fbReady && _fbDb) {
-      _fbDb.ref('sianap/'+K.USERS+'/'+safeKey).remove();
-      // Remove their posts from Firebase
+  const fbDeletes = [];
+  if (_fbReady && _fbDb) {
+    fbDeletes.push(_fbDb.ref('sianap/'+K.USERS+'/'+safeKey).remove());
+    fbDeletes.push(_fbDb.ref('sianap/presence/'+safeKey).remove());
+    fbDeletes.push(_fbDb.ref('sianap/notifs_'+safeKey).remove());
+    fbDeletes.push(
       _fbDb.ref('sianap/'+K.POSTS).once('value').then(snap => {
-        const val = snap.val() || {};
-        Object.entries(val).forEach(([k, p]) => {
-          if (p && (p.author === email || p.author === email.toLowerCase()))
-            _fbDb.ref('sianap/'+K.POSTS+'/'+k).remove();
-        });
-      }).catch(()=>{});
-      // Remove presence
-      _fbDb.ref('sianap/presence/'+safeKey).remove();
-    }
+        const val = snap.val()||{};
+        return Promise.all(
+          Object.entries(val)
+            .filter(([,p])=> p && (p.author===email||p.author===email.toLowerCase()))
+            .map(([k])=> _fbDb.ref('sianap/'+K.POSTS+'/'+k).remove())
+        );
+      })
+    );
+  }
 
-    // 5. Clear session + local storage keys belonging to user
+  Promise.allSettled(fbDeletes).then(() => {
+    // Stop presence heartbeat
+    clearInterval(_presenceTimer);
+    if (_fbReady && _fbDb)
+      _fbDb.ref('sianap/presence/'+safeKey).remove().catch(()=>{});
+
+    // Clear all local data
+    localStorage.clear();
     sesClear();
-    ['snp_session','snp_notifs_local','_knownUsers'].forEach(k => localStorage.removeItem(k));
 
-    // 6. Show farewell and redirect to auth
+    // Hide UI
     closeDeleteModal();
-    toast('Account deleted. Goodbye! 👋','ok',3000);
-    setTimeout(() => {
-      // Reload to auth screen
-      document.getElementById('auth-screen').classList.remove('gone');
-      document.getElementById('app').classList.remove('on');
-      hideChatBubble();
-      stopPresence();
-    }, 1200);
-  };
+    const panel = document.getElementById('chat-panel');
+    if (panel) panel.classList.remove('open');
+    const bubble = document.getElementById('chat-bubble');
+    if (bubble) bubble.style.display = 'none';
 
-  // Small delay for UX
-  setTimeout(doDelete, 600);
+    // Route to login
+    const authEl = document.getElementById('auth-screen');
+    const appEl  = document.getElementById('app');
+    if (authEl) { authEl.style.display=''; authEl.classList.remove('gone'); }
+    if (appEl)  { appEl.classList.remove('on'); }
+
+    // Reset internal state
+    _localNotifs = [];
+    _panelTarget = null;
+
+    // Show success message
+    const successBanner = document.createElement('div');
+    successBanner.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:99999;background:#22c55e;color:#fff;padding:14px 28px;border-radius:14px;font-size:15px;font-weight:700;box-shadow:0 4px 20px rgba(34,197,94,.4);';
+    successBanner.textContent = '✅ Account deleted successfully!';
+    document.body.appendChild(successBanner);
+    setTimeout(() => successBanner.remove(), 3500);
+  });
+}
+
+
+function showCpInbox() {
+  const inbox = document.getElementById('cp-inbox-view');
+  const chat  = document.getElementById('cp-chat-view');
+  const back  = document.getElementById('chat-panel-back');
+  const title = document.getElementById('chat-panel-title');
+  const av    = document.getElementById('chat-panel-av');
+  const sub   = document.getElementById('chat-panel-sub');
+  if (inbox) inbox.classList.add('active');
+  if (chat)  chat.classList.remove('active');
+  if (back)  back.style.display = 'none';
+  if (title) title.textContent = '💬 Messages';
+  if (av)    av.innerHTML = '';
+  if (sub)   sub.textContent = '';
+  _panelTarget = null;
+  renderCpConversations();
+}
+
+function openPanelChat(targetEmail) {
+  const me = sesRead(); if (!me) return;
+  _panelTarget = targetEmail;
+
+  // Ensure panel is open
+  const panel = document.getElementById('chat-panel');
+  if (panel && !panel.classList.contains('open')) panel.classList.add('open');
+  if (window.innerWidth > 900) {
+    const bubble = document.getElementById('chat-bubble');
+    if (bubble) bubble.style.display = 'none';
+  }
+
+  const users  = getUsers();
+  const target = users[targetEmail]||users[targetEmail.toLowerCase()]||{};
+  const inbox  = document.getElementById('cp-inbox-view');
+  const chat   = document.getElementById('cp-chat-view');
+  const back   = document.getElementById('chat-panel-back');
+  const title  = document.getElementById('chat-panel-title');
+  const av     = document.getElementById('chat-panel-av');
+  const sub    = document.getElementById('chat-panel-sub');
+
+  if (inbox) inbox.classList.remove('active');
+  if (chat)  { chat.style.display='flex'; chat.classList.add('active'); }
+  if (back)  back.style.display = 'block';
+  if (title) title.textContent = target.name||targetEmail.split('@')[0];
+
+  const initials = (target.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)||'U';
+  if (av) av.innerHTML = target.avatar
+    ? '<img src="'+escHtml(target.avatar)+'" style="width:30px;height:30px;border-radius:50%;object-fit:cover;border:2px solid #22c55e;">'
+    : '<div style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;">'+escHtml(initials)+'</div>';
+
+  // Online status
+  if (sub && _fbReady && _fbDb) {
+    _fbDb.ref('sianap/presence/'+targetEmail.replace(/[.@]/g,'_')).once('value').then(snap => {
+      const p = snap.val();
+      sub.textContent = (p && (Date.now()-p.ts)<ONLINE_TTL) ? '🟢 Online' : 'Offline';
+    });
+  }
+
+  // Mark as read
+  const chatKey = 'snp_chat_'+getChatKey(me.email, targetEmail);
+  localStorage.setItem('_chatread_'+chatKey, Date.now().toString());
+  updateChatBubbleBadge();
+
+  loadCpMessages();
+  setTimeout(() => { const inp=document.getElementById('cp-chat-input'); if(inp) inp.focus(); }, 100);
+}
+
+function chatPanelBack() { showCpInbox(); }
+
+function loadCpMessages() {
+  const me = sesRead(); if (!me||!_panelTarget) return;
+  const key = getChatKey(me.email, _panelTarget);
+  const cached = JSON.parse(localStorage.getItem('snp_chat_'+key)||'[]');
+  renderCpMessages(cached);
+
+  if (_panelChatListener) { try{_panelChatListener();}catch(e){} _panelChatListener=null; }
+  if (_fbReady && _fbDb) {
+    const ref = _fbDb.ref('sianap/snp_chat/'+key);
+    ref.on('value', snap => {
+      const val = snap.val();
+      const msgs = val ? Object.values(val).sort((a,b)=>a.ts-b.ts) : [];
+      localStorage.setItem('snp_chat_'+key, JSON.stringify(msgs));
+      renderCpMessages(msgs);
+    });
+    _panelChatListener = () => ref.off('value');
+  }
+}
+
+function renderCpMessages(msgs) {
+  const me = sesRead();
+  const el = document.getElementById('cp-messages'); if (!el) return;
+  if (!msgs.length) {
+    el.innerHTML = '<div style="text-align:center;color:var(--sub);font-size:12px;padding:30px 16px;margin:auto;">No messages yet. Say hello! 👋</div>';
+    return;
+  }
+  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+  el.innerHTML = msgs.map((m,i) => {
+    const mine = m.from === me.email;
+    const gap  = i===0 || (m.ts - msgs[i-1].ts) > 300000;
+    const time = gap ? '<div style="text-align:center;font-size:10px;color:var(--sub);margin:8px 0 2px;">'+new Date(m.ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'</div>' : '';
+    return time+'<div style="display:flex;justify-content:'+(mine?'flex-end':'flex-start')+';margin-bottom:2px;">'
+      +'<div style="max-width:80%;padding:7px 11px;border-radius:'+(mine?'16px 16px 3px 16px':'16px 16px 16px 3px')
+      +';background:'+(mine?'#6366f1':'var(--card)')
+      +';color:'+(mine?'#fff':'var(--text)')
+      +';font-size:13px;line-height:1.45;word-break:break-word;box-shadow:0 1px 4px rgba(0,0,0,.06);">'
+      +escHtml(m.text)+'</div></div>';
+  }).join('');
+  if (atBottom) el.scrollTop = el.scrollHeight;
+}
+
+function sendPanelMessage() {
+  const me = sesRead(); if (!me||!_panelTarget) return;
+  const inp = document.getElementById('cp-chat-input'); if (!inp) return;
+  const text = inp.value.trim(); if (!text) return;
+  inp.value = '';
+  const key = getChatKey(me.email, _panelTarget);
+  const msg = { id:uid(), from:me.email, text, ts:Date.now() };
+  const cached = JSON.parse(localStorage.getItem('snp_chat_'+key)||'[]');
+  cached.push(msg);
+  localStorage.setItem('snp_chat_'+key, JSON.stringify(cached));
+  renderCpMessages(cached);
+  if (_fbReady && _fbDb) {
+    _fbDb.ref('sianap/snp_chat/'+key+'/'+msg.id).set(msg).catch(()=>{});
+    fbNotifyUser(_panelTarget, {
+      id:'chat_'+msg.id, icon:'💬', bg:'rgba(99,102,241,0.1)',
+      text:'<b>'+escHtml(displayName(me))+'</b>: '+escHtml(text.slice(0,60)),
+      time:'Just now', unread:true, chatFrom:me.email
+    });
+  }
+}
+
+function renderCpConversations() {
+  const el = document.getElementById('cp-conversations'); if (!el) return;
+  const me = sesRead(); if (!me) return;
+  const users = getUsers();
+  const convs = [];
+  for (let i=0; i<localStorage.length; i++) {
+    const lsKey = localStorage.key(i);
+    if (!lsKey||!lsKey.startsWith('snp_chat_')) continue;
+    const chatKey = lsKey.replace('snp_chat_','');
+    const other = Object.values(users).find(u =>
+      u && u.email && u.email.toLowerCase()!==me.email.toLowerCase() &&
+      chatKey.split('__').includes(u.email.replace(/[.@]/g,'_').toLowerCase())
+    );
+    if (!other) continue;
+    const msgs = JSON.parse(localStorage.getItem(lsKey)||'[]');
+    const last = msgs[msgs.length-1];
+    if (last) convs.push({u:other, last, lsKey});
+  }
+  if (!convs.length) {
+    el.innerHTML='<div style="padding:16px;color:var(--sub);font-size:12px;text-align:center;">No conversations yet</div>';
+    return;
+  }
+  convs.sort((a,b)=>b.last.ts-a.last.ts);
+  el.innerHTML='';
+  convs.forEach(conv => {
+    const u = conv.u;
+    const initials = (u.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)||'U';
+    const av = u.avatar
+      ? '<img src="'+escHtml(u.avatar)+'" style="width:38px;height:38px;border-radius:50%;object-fit:cover;">'
+      : '<div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;">'+escHtml(initials)+'</div>';
+    const isMine = conv.last.from===me.email;
+    const preview = (isMine?'You: ':'')+(conv.last.text||'').slice(0,32)+((conv.last.text||'').length>32?'…':'');
+    const readKey = '_chatread_'+conv.lsKey;
+    const unread  = !isMine && conv.last.ts > parseInt(localStorage.getItem(readKey)||'0');
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;'+(unread?'background:var(--card);':'');
+    row.dataset.email = u.email;
+    row.innerHTML = '<div style="position:relative;flex-shrink:0;">'+av
+      +(unread?'<span style="position:absolute;top:0;right:0;width:9px;height:9px;border-radius:50%;background:#6366f1;border:2px solid var(--bg);"></span>':'')
+      +'</div>'
+      +'<div style="flex:1;min-width:0;">'
+      +'<div style="font-size:13px;font-weight:'+(unread?700:600)+';color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+escHtml(u.name||u.email.split('@')[0])+'</div>'
+      +'<div style="font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+escHtml(preview)+'</div>'
+      +'</div>'
+      +'<div style="font-size:10px;color:var(--sub);flex-shrink:0;">'+rtTimeAgo(conv.last.ts)+'</div>';
+    row.addEventListener('mouseover',()=>row.style.background='var(--card2)');
+    row.addEventListener('mouseout',()=>row.style.background=unread?'var(--card)':'');
+    row.addEventListener('click',()=>openPanelChat(u.email));
+    el.appendChild(row);
+  });
 }
 
 Object.assign(window,{
-  goPanel,toast,eyeToggle,liveCheckUsername,liveCheckPw,setBtnLoading,
+  goPanel,toast,eyeToggle,liveCheckUsername,liveCheckPw,liveCheckPwMatch,setBtnLoading,
   doLogin,doRegister,doForgot,socialAuth,sendOTP,otpNext,otpBack,verifyOTP,
   authLogout,confirmLogout,
   openModal,closeModal,saveProfileModal,saveProfile,setAppLanguage,setVisibility,setTheme,setAccent,
   blockSearch,blockUser,unblockUser,rateStar,resetStars,submitRating,submitFeedback,toggleSwitch,
   showImageSourcePicker,closeImagePicker,pickImageSource,handleAvatarUpload,handleCoverUpload,applyImageUrl,
-  liveUserSearch,openUserViewer,closeUserViewer,renderUserViewer,toggleFollow,rateUser,
+  liveUserSearch,openUserViewer,closeUserViewer,renderUserViewer,openUserProfile,rateUser,
   aiEnhancePost,aiAnalyseIdea,useEnhanced,postWithAnalysis,showAIPanel,
   rtFeedFilter,rtRenderFeed,rtToggleComments,rtToggleLike,rtAddComment,rtDeletePost,rtSharePost,
   rtCheckPostContent,selectPostType,rtSubmitPost,
@@ -5505,9 +5747,14 @@ Object.assign(window,{
   rtMeetupFilter,rtShowCreateMeetup,rtRenderMeetups,rtRsvpMeetup,rtCreateMeetup,rtDeleteMeetup,
   go,toggleDark,applyUser,enterApp,refreshProfileStats,showEditProfile,updateLimit,initWellness,
   initFirebase,fbSubscribeFeed,pushNotif,renderNotifList,dismissNotif,markAllNotifsRead,updateNotifBadge,
-  toggleFollow,acceptFollowRequest,declineFollowRequest,cancelFollowRequest,openChat,closeChat,closeChatOrBack,openChatInbox,sendChatMessage,acceptFollowReqFromNotif,declineFollowReqFromNotif,showChatBubble,hideChatBubble,updateChatBubbleBadge,panelOpenChat,panelBackToInbox,panelSendMessage,initChatPanel,showDeleteAccountModal,closeDeleteModal,validateDeletePw,confirmDeleteAccount,openChatPanel,closeChatPanel,toggleChatPanel,chatPanelBack,openPanelChat,sendPanelMessage,openChat,openChatInbox,
-  updateNotifBadge,
-  toggleFollow,acceptFollowRequest,declineFollowRequest,cancelFollowRequest,openChat,closeChat,closeChatOrBack,openChatInbox,sendChatMessage,acceptFollowReqFromNotif,declineFollowReqFromNotif,showChatBubble,hideChatBubble,updateChatBubbleBadge,panelOpenChat,panelBackToInbox,panelSendMessage,initChatPanel,showDeleteAccountModal,closeDeleteModal,validateDeletePw,confirmDeleteAccount,openChatPanel,closeChatPanel,toggleChatPanel,chatPanelBack,openPanelChat,sendPanelMessage,openChat,openChatInbox,
+  toggleFollow,acceptFollowRequest,declineFollowRequest,cancelFollowRequest,
+  openChat,closeChat,closeChatOrBack,openChatInbox,sendChatMessage,
+  acceptFollowReqFromNotif,declineFollowReqFromNotif,
+  showChatBubble,hideChatBubble,updateChatBubbleBadge,initDraggableBubble,
+  panelOpenChat,panelBackToInbox,panelSendMessage,initChatPanel,
+  closeChatPanel,openChatPanelSidebar,
+  renderPanelInbox,renderPanelMessages,
+  showDeleteAccountModal,closeDeleteModal,validateDeletePw,confirmDeleteAccount,
 });
 
 </script>
