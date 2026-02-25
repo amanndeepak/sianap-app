@@ -1256,10 +1256,10 @@ body.dark .settings-card > div { border-color:var(--border) !important; }
       <div class="adiv">or email</div>
 
       <div class="af"><label>FULL NAME</label>
-        <input type="text" id="rg-name" placeholder="Priya Nair" autocomplete="name">
+        <input type="text" id="rg-name" placeholder="Simran Kaur" autocomplete="name">
       </div>
       <div class="af"><label>USERNAME</label>
-        <input type="text" id="rg-user" placeholder="priya_ai" autocomplete="off" autocapitalize="none" oninput="liveCheckUsername(this.value)">
+        <input type="text" id="rg-user" placeholder="simran_ai" autocomplete="off" autocapitalize="none" oninput="liveCheckUsername(this.value)">
         <span class="un-ico" id="un-ico"></span>
         <div class="un-msg hint" id="un-msg">3–20 chars · letters, numbers, underscores</div>
       </div>
@@ -1279,9 +1279,10 @@ body.dark .settings-card > div { border-color:var(--border) !important; }
         <div class="pws-lbl" id="pws-lbl" style="color:rgba(255,255,255,.28)">Enter a strong password</div>
       </div>
       <div class="af"><label>CONFIRM PASSWORD</label>
-        <input type="password" id="rg-pw2" placeholder="Repeat password" autocomplete="new-password">
+        <input type="password" id="rg-pw2" placeholder="Repeat password" autocomplete="new-password" oninput="liveCheckPwMatch(this.value)">
         <button class="eye-btn" onclick="eyeToggle('rg-pw2',this)" type="button">👁</button>
-      </div>
+      
+        <div id="pw2-msg" class="un-msg hint" style="margin-top:4px;font-size:12px;font-weight:600;min-height:16px;"></div></div>
 
       <button class="apb" onclick="doRegister()" id="btn-register" style="margin-top:6px;">
         <span class="btn-t">Create Account</span><div class="ald"></div>
@@ -1737,9 +1738,9 @@ body.dark .settings-card > div { border-color:var(--border) !important; }
 const K = {
   USERS:'snp_users', POSTS:'snp_posts', MEETUPS:'snp_meetups',
   SESSION:'snp_session', LIKES:'snp_likes', COMMENTS:'snp_comments',
-  FOLLOWS:'snp_follows', RATINGS:'snp_ratings',
+  FOLLOWS:'snp_follows', FOLLOW_REQS:'snp_follow_reqs', RATINGS:'snp_ratings',
   BLOCKED:'snp_blocked', NOTIF_PREFS:'snp_notif_prefs',
-  WELLNESS:'snp_wellness', VISIBILITY:'snp_visibility',
+  WELLNESS:'snp_wellness', VISIBILITY:'snp_visibility', CHAT:'snp_chat',
 };
 
 const BC = typeof BroadcastChannel !== 'undefined'
@@ -1765,7 +1766,7 @@ function bcBroadcast(t,p){ try{ BC.postMessage({type:t,payload:p}); }catch(e){} 
 // 3. Go to Build → Realtime Database → Create database → Test mode
 // ─────────────────────────────────────────────────────────────────
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDwmjIifuQlESY0tep2aVKLo9zFug4IYH0",
+   apiKey: "AIzaSyDwmjIifuQlESY0tep2aVKLo9zFug4IYH0",
   authDomain: "sianap-community.firebaseapp.com",
   databaseURL: "https://sianap-community-default-rtdb.firebaseio.com",
   projectId: "sianap-community",
@@ -2144,18 +2145,65 @@ function getBlocked()  { return dbGet(K.BLOCKED)  || []; }
 
 // ── Follow / Rating ───────────────────────────────────────────────
 function getFollowing(email){ return (getFollows()[email]||[]); }
+function getFollowReqs(){ return dbGet(K.FOLLOW_REQS)||{}; }
+function acceptFollowRequest(fromEmail){
+  const me=sesRead(); if(!me) return;
+  // Add to follows
+  const follows=getFollows(); if(!follows[fromEmail]) follows[fromEmail]=[];
+  if(!follows[fromEmail].includes(me.email)) follows[fromEmail].push(me.email);
+  dbSet(K.FOLLOWS,follows);
+  if(_fbReady&&_fbDb) _fbDb.ref('sianap/'+K.FOLLOWS).set(follows).catch(()=>{});
+  // Remove from requests
+  const reqs=getFollowReqs();
+  if(reqs[me.email]) reqs[me.email]=reqs[me.email].filter(e=>e!==fromEmail);
+  dbSet(K.FOLLOW_REQS,reqs);
+  if(_fbReady&&_fbDb) _fbDb.ref('sianap/'+K.FOLLOW_REQS).set(reqs).catch(()=>{});
+  // Notify requester
+  fbNotifyUser(fromEmail,{id:'followacc_'+me.email+'_'+Date.now(),icon:'✅',bg:'rgba(34,197,94,0.1)',
+    text:'<b>'+escHtml(displayName(me))+'</b> accepted your follow request!',
+    time:'Just now',unread:true});
+  toast(displayName(Object.values(getUsers()).find(u=>u.email===fromEmail)||{})+' is now following you 🎉','ok',3000);
+  refreshProfileStats();
+}
+function declineFollowRequest(fromEmail){
+  const me=sesRead(); if(!me) return;
+  const reqs=getFollowReqs();
+  if(reqs[me.email]) reqs[me.email]=reqs[me.email].filter(e=>e!==fromEmail);
+  dbSet(K.FOLLOW_REQS,reqs);
+  if(_fbReady&&_fbDb) _fbDb.ref('sianap/'+K.FOLLOW_REQS).set(reqs).catch(()=>{});
+  toast('Request declined','info');
+}
 function getFollowers(email){ return Object.entries(getFollows()).filter(([k,v])=>v.includes(email)).map(([k])=>k); }
 function isFollowing(me,target){ return getFollowing(me).includes(target); }
 function toggleFollow(targetEmail){
   const me=sesRead(); if(!me){toast('Sign in to follow','warn');return;}
   if(me.email===targetEmail){toast('You cannot follow yourself','warn');return;}
-  const follows=getFollows(); if(!follows[me.email]) follows[me.email]=[];
-  const idx=follows[me.email].indexOf(targetEmail);
-  idx===-1?(follows[me.email].push(targetEmail),toast('Following! 🎉','ok')):(follows[me.email].splice(idx,1),toast('Unfollowed','info'));
-  dbSet(K.FOLLOWS,follows); bcBroadcast('USER_UPDATE',{});
-  const viewer=document.getElementById('user-viewer');
-  if(viewer&&viewer.style.display!=='none') renderUserViewer(targetEmail);
-  refreshProfileStats();
+  // If already following — unfollow directly
+  if(isFollowing(me.email,targetEmail)){
+    const follows=getFollows(); if(!follows[me.email]) follows[me.email]=[];
+    const idx=follows[me.email].indexOf(targetEmail);
+    if(idx>-1) follows[me.email].splice(idx,1);
+    dbSet(K.FOLLOWS,follows);
+    if(_fbReady&&_fbDb) _fbDb.ref('sianap/'+K.FOLLOWS).set(follows).catch(()=>{});
+    bcBroadcast('USER_UPDATE',{});
+    toast('Unfollowed','info');
+    refreshProfileStats();
+    return;
+  }
+  // Check if already sent a request
+  const reqs=getFollowReqs();
+  const pending=(reqs[targetEmail]||[]).includes(me.email);
+  if(pending){toast('Follow request already sent — waiting for approval','info',3000);return;}
+  // Send follow request
+  if(!reqs[targetEmail]) reqs[targetEmail]=[];
+  reqs[targetEmail].push(me.email);
+  dbSet(K.FOLLOW_REQS,reqs);
+  if(_fbReady&&_fbDb) _fbDb.ref('sianap/'+K.FOLLOW_REQS).set(reqs).catch(()=>{});
+  // Notify target user
+  fbNotifyUser(targetEmail,{id:'followreq_'+me.email+'_'+Date.now(),icon:'👤',bg:'rgba(99,102,241,0.1)',
+    text:'<b>'+escHtml(displayName(me))+'</b> ('+escHtml(displayHandle(me))+') wants to follow you',
+    time:'Just now',unread:true,type:'follow_request',fromEmail:me.email});
+  toast('Follow request sent! ✅','ok',3000);
 }
 function getUserRating(email){
   const all=getRatings()[email]||{}; const vals=Object.values(all);
@@ -2232,6 +2280,26 @@ function liveCheckPw(val){
   const lvl=[{w:'15%',c:'#f43f5e',t:'Weak'},{w:'35%',c:'#f97316',t:'Fair'},{w:'60%',c:'#eab308',t:'Good'},{w:'80%',c:'#22c55e',t:'Strong'},{w:'100%',c:'#16a34a',t:'Very Strong 💪'}];
   const l=lvl[Math.min(s,4)]; fill.style.width=l.w; fill.style.background=l.c; lbl.textContent=l.t; lbl.style.color=l.c;
 }
+
+function liveCheckPwMatch(val){
+  const pw = document.getElementById('rg-pw').value || '';
+  const inp = document.getElementById('rg-pw2');
+  const msg = document.getElementById('pw2-msg');
+  if (!inp) return;
+  if (!val) {
+    inp.className = '';
+    if (msg) { msg.textContent = ''; msg.className = 'un-msg hint'; }
+    return;
+  }
+  const match = val === pw;
+  inp.classList.toggle('aok', match);
+  inp.classList.toggle('aerr', !match);
+  if (msg) {
+    msg.className = 'un-msg ' + (match ? 'free' : 'taken');
+    msg.textContent = match ? '✓ Passwords match' : '✗ Passwords do not match';
+  }
+}
+
 function setBtnLoading(id,on){
   const b=document.getElementById(id); if(!b) return;
   on?(b.classList.add('loading'),b.disabled=true):(b.classList.remove('loading'),b.disabled=false);
@@ -2705,61 +2773,79 @@ function updateLimit(v){
 // ═══════════════════════════════════════════════════════════════════
 let _searchTimer;
 function liveUserSearch(val){
-  const box = document.getElementById('user-search-results'); if (!box) return;
-  // Strip @ prefix if user typed @username
-  const raw = (val||'').trim();
-  const q = raw.startsWith('@') ? raw.slice(1) : raw;
-  if (q.length < 1) { box.style.display='none'; return; }
+  const box=document.getElementById('user-search-results'); if(!box) return;
+  const raw=(val||'').trim();
+  // Show all users when box is focused with no/little input
+  const q=raw.startsWith('@')?raw.slice(1):raw;
   clearTimeout(_searchTimer);
 
-  const runSearch = () => {
-    const me = sesRead();
-    const all = Object.values(getUsers()).filter(u => {
-      if (!u || !u.email) return false;
-      if (me && u.email.toLowerCase() === me.email.toLowerCase()) return false;
-      const ql = q.toLowerCase();
+  const runSearch=()=>{
+    const me=sesRead();
+    const reqs=getFollowReqs();
+    const allUsers=Object.values(getUsers()).filter(u=>{
+      if(!u||!u.email) return false;
+      if(me&&u.email.toLowerCase()===me.email.toLowerCase()) return false;
+      if(!q) return true; // show everyone when no query
+      const ql=q.toLowerCase();
       return (u.name||'').toLowerCase().includes(ql)
-          || (u.username||'').toLowerCase().includes(ql)
-          || u.email.toLowerCase().startsWith(ql)
-          || u.email.split('@')[0].toLowerCase().includes(ql);
-    }).slice(0, 8);
+          ||(u.username||'').toLowerCase().includes(ql)
+          ||u.email.toLowerCase().startsWith(ql)
+          ||u.email.split('@')[0].toLowerCase().includes(ql);
+    }).slice(0,20);
 
-    box.style.display = 'block';
-    if (!all.length) {
-      box.innerHTML = '<div style="padding:14px 16px;text-align:center;color:var(--sub);font-size:13px;">No users found for "'+escHtml(raw)+'"<br><span style="font-size:11px;">Try searching by name or @username</span></div>';
+    box.style.display='block';
+    if(!allUsers.length){
+      box.innerHTML='<div style="padding:14px 16px;text-align:center;color:var(--sub);font-size:13px;">No users found<br><span style="font-size:11px;">Try a different name or @username</span></div>';
       return;
     }
-    box.innerHTML = all.map(u => {
-      const following = me && isFollowing(me.email, u.email);
-      const initials = (u.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2) || 'U';
-      const av = u.avatar
-        ? '<img src="'+escHtml(u.avatar)+'" style="width:42px;height:42px;border-radius:50%;object-fit:cover;flex-shrink:0;">'
-        : '<div style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;flex-shrink:0;">'+escHtml(initials)+'</div>';
-      const rating = getUserRating(u.email);
-      const ratingStr = rating ? (' · ⭐'+rating.toFixed(1)) : '';
-      return '<div style="display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;" onmouseover="this.style.background=\'var(--card2)\'" onmouseout="this.style.background=\'\'" onclick="openUserProfile(\''+escHtml(u.email)+'\')">'
-        + av
-        + '<div style="flex:1;min-width:0;">'
-        + '<div style="font-size:14px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+escHtml(u.name||'User')+'</div>'
-        + '<div style="font-size:12px;color:#6366f1;font-weight:600;">'+escHtml(displayHandle(u))+'</div>'
-        + '<div style="font-size:11px;color:var(--sub);">'+(u.location?'📍'+escHtml(u.location)+' · ':'')+escHtml(u.email.split('@')[0])+ratingStr+'</div>'
-        + '</div>'
-        + '<button onclick="event.stopPropagation();rtToggleFollow(\''+escHtml(u.email)+'\',this)" '
-        + 'style="padding:7px 16px;border-radius:20px;border:1.5px solid '+(following?'var(--border)':'#6366f1')+';background:'+(following?'var(--card2)':'#6366f1')+';color:'+(following?'var(--text)':'#fff')+';font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0;transition:all .15s;">'
-        + (following?'Following':'Follow')+'</button>'
-        + '</div>';
+    box.innerHTML=allUsers.map(u=>{
+      const following=me&&isFollowing(me.email,u.email);
+      const pendingReq=me&&(reqs[u.email]||[]).includes(me.email);
+      const hasMyRequest=me&&(reqs[me.email]||[]).includes(u.email);
+      const initials=(u.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)||'U';
+      const av=u.avatar
+        ?'<img src="'+escHtml(u.avatar)+'" style="width:44px;height:44px;border-radius:50%;object-fit:cover;flex-shrink:0;">'
+        :'<div style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;flex-shrink:0;">'+escHtml(initials)+'</div>';
+      // Follow button state
+      let followBtn='';
+      if(following){
+        followBtn='<button onclick="event.stopPropagation();toggleFollow(\''+escHtml(u.email)+'\')" style="padding:6px 12px;border-radius:20px;border:1.5px solid var(--border);background:var(--card2);color:var(--sub);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">Following</button>';
+      } else if(pendingReq){
+        // They sent me a request — show Accept/Decline
+        followBtn='<div style="display:flex;gap:4px;flex-shrink:0;">'
+          +'<button onclick="event.stopPropagation();acceptFollowRequest(\''+escHtml(u.email)+'\')" style="padding:6px 10px;border-radius:16px;background:#22c55e;color:#fff;border:none;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">Accept</button>'
+          +'<button onclick="event.stopPropagation();declineFollowRequest(\''+escHtml(u.email)+'\')" style="padding:6px 10px;border-radius:16px;background:var(--card2);color:var(--sub);border:1px solid var(--border);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">✕</button>'
+          +'</div>';
+      } else if(hasMyRequest){
+        followBtn='<button onclick="event.stopPropagation();" style="padding:6px 12px;border-radius:20px;border:1.5px dashed #6366f1;background:none;color:#6366f1;font-size:11px;font-weight:700;cursor:default;font-family:inherit;">Requested</button>';
+      } else {
+        followBtn='<button onclick="event.stopPropagation();toggleFollow(\''+escHtml(u.email)+'\')" style="padding:6px 12px;border-radius:20px;border:1.5px solid #6366f1;background:#6366f1;color:#fff;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">Follow</button>';
+      }
+      const chatBtn='<button onclick="event.stopPropagation();openChat(\''+escHtml(u.email)+'\')" title="Send message" style="padding:6px 10px;border-radius:20px;border:1.5px solid var(--border);background:var(--card2);color:var(--text);font-size:13px;cursor:pointer;margin-left:4px;">💬</button>';
+      return '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;" onmouseover="this.style.background=\'var(--card2)\'" onmouseout="this.style.background=\'\'" onclick="openUserProfile(\''+escHtml(u.email)+'\')">'
+        +av
+        +'<div style="flex:1;min-width:0;">'
+        +'<div style="font-size:14px;font-weight:700;color:var(--text);">'+escHtml(u.name||'User')+'</div>'
+        +'<div style="font-size:12px;color:#6366f1;font-weight:600;">'+escHtml(displayHandle(u))+'</div>'
+        +(u.location?'<div style="font-size:11px;color:var(--sub);">📍'+escHtml(u.location)+'</div>':'')
+        +'</div>'
+        +'<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">'+followBtn+chatBtn+'</div>'
+        +'</div>';
     }).join('');
   };
 
-  _searchTimer = setTimeout(() => {
-    if (_fbReady && _fbDb) {
-      _fbDb.ref('sianap/'+K.USERS).once('value').then(snap => {
-        const v = snap.val();
-        if (v) localStorage.setItem(K.USERS, JSON.stringify(v));
+  _searchTimer=setTimeout(()=>{
+    if(_fbReady&&_fbDb){
+      Promise.all([
+        _fbDb.ref('sianap/'+K.USERS).once('value'),
+        _fbDb.ref('sianap/'+K.FOLLOW_REQS).once('value'),
+      ]).then(([uSnap,rSnap])=>{
+        const uv=uSnap.val(); if(uv) localStorage.setItem(K.USERS,JSON.stringify(uv));
+        const rv=rSnap.val(); if(rv) localStorage.setItem(K.FOLLOW_REQS,JSON.stringify(rv));
         runSearch();
       }).catch(runSearch);
     } else { runSearch(); }
-  }, 250);
+  },200);
 }
 document.addEventListener('click',e=>{
   const box=document.getElementById('user-search-results'),inp=document.getElementById('user-search-input');
@@ -3622,7 +3708,7 @@ function rtSubmitPost(){
     if(btn){btn.textContent='Post to Sianap 🚀';btn.disabled=false;}
     toast('Posted! Now live 🚀','ok',3000); refreshProfileStats();
     go('feed',document.querySelector('.sn-item'));
-    setTimeout(()=>rtRenderFeed('all'),100);
+    // Firebase value listener handles re-render — no explicit call needed
   },600);
 }
 
@@ -3928,6 +4014,255 @@ function closeImagePicker(){ const p=document.getElementById('img-source-picker'
   const session=sesRead(); if(session&&session.email){ enterApp(session); }
 })();
 
+
+// ═══════════════════════════════════════════════════════════════════
+//  LIVE CHAT
+// ═══════════════════════════════════════════════════════════════════
+let _chatTarget = null;
+let _chatListener = null;
+
+function getChatKey(a, b) {
+  return [a, b].map(e=>e.replace(/[.@]/g,'_')).sort().join('__');
+}
+function openChat(targetEmail) {
+  const me = sesRead(); if (!me) { toast('Sign in to chat','warn'); return; }
+  _chatTarget = targetEmail;
+  const users = getUsers();
+  const target = users[targetEmail] || users[targetEmail.toLowerCase()] || {};
+  const modal = document.getElementById('chat-modal');
+  if (!modal) { buildChatModal(); }
+  document.getElementById('chat-modal').style.display = 'flex';
+  document.getElementById('chat-target-name').textContent = displayName(target) || targetEmail.split('@')[0];
+  document.getElementById('chat-target-handle').textContent = displayHandle(target);
+  const av = target.avatar
+    ? '<img src="'+escHtml(target.avatar)+'" style="width:36px;height:36px;border-radius:50%;object-fit:cover;">'
+    : '<div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;">'
+      + escHtml((target.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)) + '</div>';
+  document.getElementById('chat-target-av').innerHTML = av;
+  loadChatMessages();
+}
+function buildChatModal() {
+  const el = document.createElement('div');
+  el.id = 'chat-modal';
+  el.style.cssText = 'display:none;position:fixed;inset:0;z-index:9999;flex-direction:column;background:var(--bg);';
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--card);">
+      <button onclick="closeChat()" style="background:none;border:none;cursor:pointer;font-size:20px;color:var(--sub);padding:4px;">←</button>
+      <div id="chat-target-av"></div>
+      <div style="flex:1;">
+        <div id="chat-target-name" style="font-size:15px;font-weight:700;color:var(--text);"></div>
+        <div id="chat-target-handle" style="font-size:12px;color:var(--sub);"></div>
+      </div>
+    </div>
+    <div id="chat-messages" style="flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:8px;"></div>
+    <div style="display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--border);background:var(--card);">
+      <textarea id="chat-input" placeholder="Type a message…" rows="1"
+        style="flex:1;padding:10px 14px;border-radius:22px;border:1.5px solid var(--border);background:var(--card2);color:var(--text);font-size:14px;font-family:inherit;outline:none;resize:none;box-sizing:border-box;max-height:100px;"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChatMessage();}"></textarea>
+      <button onclick="sendChatMessage()" style="width:42px;height:42px;border-radius:50%;background:#6366f1;color:#fff;border:none;font-size:18px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;">➤</button>
+    </div>`;
+  document.getElementById('app').appendChild(el);
+}
+function loadChatMessages() {
+  const me = sesRead(); if (!me || !_chatTarget) return;
+  const key = getChatKey(me.email, _chatTarget);
+  const msgEl = document.getElementById('chat-messages');
+  if (!msgEl) return;
+
+  // Load from localStorage first
+  const cached = JSON.parse(localStorage.getItem('snp_chat_'+key)||'[]');
+  renderChatMessages(cached);
+
+  // Subscribe Firebase listener
+  if (_chatListener) { try { _chatListener(); } catch(e){} _chatListener=null; }
+  if (_fbReady && _fbDb) {
+    const ref = _fbDb.ref('sianap/snp_chat/'+key);
+    ref.on('value', snap => {
+      const val = snap.val();
+      const msgs = val ? Object.values(val).sort((a,b)=>a.ts-b.ts) : [];
+      localStorage.setItem('snp_chat_'+key, JSON.stringify(msgs));
+      renderChatMessages(msgs);
+    });
+    _chatListener = () => ref.off('value');
+  }
+}
+function renderChatMessages(msgs) {
+  const me = sesRead();
+  const el = document.getElementById('chat-messages'); if (!el) return;
+  if (!msgs.length) {
+    el.innerHTML = '<div style="text-align:center;color:var(--sub);font-size:13px;margin:auto;">No messages yet. Say hello! 👋</div>';
+    return;
+  }
+  el.innerHTML = msgs.map(m => {
+    const mine = m.from === me.email;
+    return '<div style="display:flex;justify-content:'+(mine?'flex-end':'flex-start')+';">'
+      +'<div style="max-width:72%;padding:9px 13px;border-radius:'+(mine?'18px 18px 4px 18px':'18px 18px 18px 4px')+';background:'+(mine?'#6366f1':'var(--card)')+';color:'+(mine?'#fff':'var(--text)')+';font-size:14px;line-height:1.5;word-break:break-word;">'
+      +escHtml(m.text)
+      +'<div style="font-size:10px;opacity:.6;margin-top:3px;text-align:right;">'+rtTimeAgo(m.ts)+'</div>'
+      +'</div></div>';
+  }).join('');
+  el.scrollTop = el.scrollHeight;
+}
+function sendChatMessage() {
+  const me = sesRead(); if (!me || !_chatTarget) return;
+  const inp = document.getElementById('chat-input'); if (!inp) return;
+  const text = inp.value.trim(); if (!text) return;
+  inp.value = '';
+  const key = getChatKey(me.email, _chatTarget);
+  const msg = { id: uid(), from: me.email, text, ts: Date.now() };
+  // Optimistic local update
+  const cached = JSON.parse(localStorage.getItem('snp_chat_'+key)||'[]');
+  cached.push(msg);
+  localStorage.setItem('snp_chat_'+key, JSON.stringify(cached));
+  renderChatMessages(cached);
+  // Push to Firebase
+  if (_fbReady && _fbDb) {
+    _fbDb.ref('sianap/snp_chat/'+key+'/'+msg.id).set(msg).catch(()=>{});
+    // Notify target
+    fbNotifyUser(_chatTarget,{id:'chat_'+msg.id,icon:'💬',bg:'rgba(99,102,241,0.1)',
+      text:'<b>'+escHtml(displayName(me))+'</b>: '+escHtml(text.slice(0,60)),
+      time:'Just now',unread:true,chatFrom:me.email});
+  }
+}
+function closeChat() {
+  if (_chatListener) { try { _chatListener(); } catch(e){} _chatListener=null; }
+  _chatTarget = null;
+  const el = document.getElementById('chat-modal'); if (el) el.style.display = 'none';
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  PULL-TO-REFRESH (feed only)
+// ═══════════════════════════════════════════════════════════════════
+function initPullToRefresh() {
+  const feedWrap = document.querySelector('.app-feed-wrap');
+  if (!feedWrap) return;
+  let startY = 0, pulling = false, indicator = null;
+
+  const getIndicator = () => {
+    if (!indicator) {
+      indicator = document.createElement('div');
+      indicator.id = 'ptr-indicator';
+      indicator.style.cssText = 'position:fixed;top:60px;left:50%;transform:translateX(-50%) translateY(-60px);z-index:500;background:var(--card);border-radius:24px;padding:8px 20px;font-size:13px;font-weight:700;color:#6366f1;box-shadow:0 4px 20px rgba(0,0,0,0.15);transition:transform .2s;pointer-events:none;display:flex;align-items:center;gap:8px;';
+      indicator.innerHTML = '<span style="display:inline-block;">↓</span> Pull to refresh';
+      document.body.appendChild(indicator);
+    }
+    return indicator;
+  };
+
+  feedWrap.addEventListener('touchstart', e => {
+    if (feedWrap.scrollTop === 0) { startY = e.touches[0].clientY; pulling = true; }
+  }, { passive: true });
+
+  feedWrap.addEventListener('touchmove', e => {
+    if (!pulling) return;
+    const dy = e.touches[0].clientY - startY;
+    if (dy > 10) {
+      const ind = getIndicator();
+      const progress = Math.min(dy / 80, 1);
+      ind.style.transform = `translateX(-50%) translateY(${-60 + progress * 72}px)`;
+      ind.innerHTML = progress >= 1
+        ? '<span style="display:inline-block;animation:spin .5s linear infinite;">⟳</span> Release to refresh'
+        : '<span style="display:inline-block;">↓</span> Pull to refresh';
+    }
+  }, { passive: true });
+
+  feedWrap.addEventListener('touchend', e => {
+    if (!pulling) return;
+    pulling = false;
+    const dy = e.changedTouches[0].clientY - startY;
+    const ind = document.getElementById('ptr-indicator');
+    if (dy > 80) {
+      // Trigger feed refresh
+      if (ind) ind.innerHTML = '<span style="display:inline-block;animation:spin .5s linear infinite;">⟳</span> Refreshing…';
+      // Re-fetch from Firebase then re-render
+      const doRefresh = () => {
+        rtRenderFeed(_currentFilter);
+        if (ind) {
+          ind.innerHTML = '✓ Feed updated';
+          setTimeout(() => { ind.style.transform = 'translateX(-50%) translateY(-60px)'; }, 1200);
+        }
+      };
+      if (_fbReady && _fbDb) {
+        _fbDb.ref('sianap/'+K.POSTS).once('value').then(snap => {
+          const val = snap.val();
+          if (val) {
+            const posts = Object.values(val).filter(Boolean).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+            localStorage.setItem(K.POSTS, JSON.stringify(posts));
+          }
+          return _fbDb.ref('sianap/'+K.COMMENTS).once('value');
+        }).then(snap => {
+          const val = snap.val(); if (val) localStorage.setItem(K.COMMENTS, JSON.stringify(val));
+          doRefresh();
+        }).catch(doRefresh);
+      } else { doRefresh(); }
+    } else {
+      if (ind) ind.style.transform = 'translateX(-50%) translateY(-60px)';
+    }
+    startY = 0;
+  }, { passive: true });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  ADMIN — Delete user (run from browser console: snpAdmin.deleteUser('email'))
+// ═══════════════════════════════════════════════════════════════════
+const snpAdmin = {
+  // Delete a user by email. Also removes their posts.
+  // Usage in browser console: snpAdmin.deleteUser('bot@example.com')
+  deleteUser: function(email) {
+    if (!email) return console.error('Usage: snpAdmin.deleteUser("email@example.com")');
+    const me = sesRead();
+    if (!me) return console.error('You must be logged in');
+    // Remove from users
+    const users = dbGet(K.USERS) || {};
+    const safeKey = email.replace(/[.@]/g,'_').toLowerCase();
+    delete users[email]; delete users[email.toLowerCase()]; delete users[safeKey];
+    dbSet(K.USERS, users);
+    if (_fbReady && _fbDb) _fbDb.ref('sianap/'+K.USERS+'/'+safeKey).remove();
+    // Remove their posts
+    const posts = getPosts().filter(p => p.author !== email && p.author !== email.toLowerCase());
+    dbSet(K.POSTS, posts);
+    if (_fbReady && _fbDb) {
+      _fbDb.ref('sianap/'+K.POSTS).once('value').then(snap => {
+        const val = snap.val() || {};
+        Object.entries(val).forEach(([k, p]) => {
+          if (p && (p.author === email || p.author === email.toLowerCase()))
+            _fbDb.ref('sianap/'+K.POSTS+'/'+k).remove();
+        });
+      });
+    }
+    // Remove their follow requests
+    const reqs = getFollowReqs();
+    Object.keys(reqs).forEach(k => { reqs[k] = (reqs[k]||[]).filter(e => e !== email); });
+    delete reqs[email];
+    dbSet(K.FOLLOW_REQS, reqs);
+    rtRenderFeed(_currentFilter);
+    console.log('✅ User deleted:', email);
+    return 'Deleted ' + email;
+  },
+  // List all registered users
+  listUsers: function() {
+    const users = Object.values(dbGet(K.USERS)||{}).filter(u=>u&&u.email);
+    console.table(users.map(u=>({email:u.email, name:u.name, username:u.username, joinedAt:new Date(u.createdAt||0).toLocaleDateString()})));
+    return users.map(u => u.email);
+  },
+  // Release a username (set to null) so a real user can take it
+  releaseUsername: function(username) {
+    const users = dbGet(K.USERS) || {};
+    const user = Object.values(users).find(u => u && (u.username||'').toLowerCase() === username.toLowerCase());
+    if (!user) return console.error('No user with username: @'+username);
+    const oldEmail = user.email;
+    user.username = null;
+    users[user.email] = user;
+    users[user.email.toLowerCase()] = user;
+    dbSet(K.USERS, users);
+    const safeKey = user.email.replace(/[.@]/g,'_').toLowerCase();
+    if (_fbReady && _fbDb) _fbDb.ref('sianap/'+K.USERS+'/'+safeKey).set(user);
+    console.log('✅ Released @'+username+' from', oldEmail);
+    return 'Released @'+username;
+  }
+};
+window.snpAdmin = snpAdmin;
+
 Object.assign(window,{
   goPanel,toast,eyeToggle,liveCheckUsername,liveCheckPw,setBtnLoading,
   doLogin,doRegister,doForgot,socialAuth,sendOTP,otpNext,otpBack,verifyOTP,
@@ -3943,6 +4278,9 @@ Object.assign(window,{
   rtMeetupFilter,rtShowCreateMeetup,rtRenderMeetups,rtRsvpMeetup,rtCreateMeetup,rtDeleteMeetup,
   go,toggleDark,applyUser,enterApp,refreshProfileStats,showEditProfile,updateLimit,initWellness,
   initFirebase,fbSubscribeFeed,pushNotif,renderNotifList,dismissNotif,markAllNotifsRead,updateNotifBadge,
+  toggleFollow,acceptFollowRequest,declineFollowRequest,openChat,closeChat,sendChatMessage,
+  updateNotifBadge,
+  toggleFollow,acceptFollowRequest,declineFollowRequest,openChat,closeChat,sendChatMessage,
 });
 
 </script>
