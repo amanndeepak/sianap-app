@@ -1746,7 +1746,8 @@ const BC = typeof BroadcastChannel !== 'undefined'
   ? new BroadcastChannel('sianap_rt') : { postMessage(){}, onmessage:null };
 BC.onmessage = e => {
   const t = e.data.type;
-  if (['POST_NEW','POST_LIKE','POST_COMMENT','POST_DELETE'].includes(t)) rtRenderFeed(_currentFilter);
+  // NOTE: POST_NEW/POST_LIKE/POST_COMMENT are handled by Firebase listener — don't re-render here (causes duplicates)
+  if (t === 'POST_DELETE') rtRenderFeed(_currentFilter);
   if (t === 'MEETUP_NEW') { rtRenderMeetups(_meetupFilter); renderCalendar(); }
   if (t === 'USER_UPDATE') { const u=sesRead(); if(u) applyUser(u); }
 };
@@ -1841,16 +1842,18 @@ function fbUnlisten(key) {
 // ── Subscribe to live feed + notifications ─────────────────────
 function fbSubscribeFeed() {
   if (!_fbReady || !_fbDb) { rtStartPolling(); return; }
+  // Firebase is active — stop polling timer (it was causing duplicates)
+  clearInterval(_pollTimer);
 
   let _knownPostIds = new Set((dbGet(K.POSTS)||[]).map(p => p.id));
 
-  // ONE listener for posts — value only, no child_added (that caused duplicates)
+  // POSTS: sync data + re-render feed
   _fbDb.ref('sianap/' + K.POSTS).on('value', snap => {
-    const val = snap.val();
-    if (!val) return;
-    const posts = Object.values(val).filter(Boolean).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+    const val = snap.val(); if (!val) return;
+    const posts = Object.values(val).filter(Boolean)
+      .sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
     localStorage.setItem(K.POSTS, JSON.stringify(posts));
-    // Notifications for genuinely new posts
+    // Notify for new posts from others
     const me = sesRead();
     if (me) {
       posts.forEach(post => {
@@ -1866,33 +1869,59 @@ function fbSubscribeFeed() {
         }
       });
     }
+    // Re-render the feed (posts changed)
     rtRenderFeed(_currentFilter);
   });
 
-  // Likes
+  // LIKES: sync data only — update DOM directly, no full re-render
   _fbDb.ref('sianap/' + K.LIKES).on('value', snap => {
     const val = snap.val(); if (!val) return;
     localStorage.setItem(K.LIKES, JSON.stringify(val));
-    rtRenderFeed(_currentFilter);
+    // Patch like counts in DOM without re-rendering
+    const likes = val;
+    Object.keys(likes).forEach(postId => {
+      const el = document.getElementById('like-count-'+postId);
+      if (el) el.textContent = (likes[postId]||[]).length;
+    });
   });
 
-  // Comments
+  // COMMENTS: sync data only — DOM is managed by rtAddComment
   _fbDb.ref('sianap/' + K.COMMENTS).on('value', snap => {
     const val = snap.val(); if (!val) return;
     localStorage.setItem(K.COMMENTS, JSON.stringify(val));
-    rtRenderFeed(_currentFilter);
+    // Don't call rtRenderFeed — that collapses open comment sections
   });
 
-  // Users
+  // USERS: sync data only
   _fbDb.ref('sianap/' + K.USERS).on('value', snap => {
     const val = snap.val(); if (!val) return;
     localStorage.setItem(K.USERS, JSON.stringify(val));
+    // Notify about new user signups
+    const me = sesRead();
+    if (me && val) {
+      const known = JSON.parse(localStorage.getItem('_knownUsers')||'[]');
+      Object.values(val).forEach(u => {
+        if (!u || !u.email || u.email === me.email) return;
+        if (!known.includes(u.email)) {
+          known.push(u.email);
+          localStorage.setItem('_knownUsers', JSON.stringify(known));
+          // Only notify if this is a genuinely new user (not just a first load)
+          if (known.length > 1) {
+            pushNotif({ id:'newuser_'+u.email, icon:'👋', bg:'rgba(34,197,94,0.1)',
+              text:'<b>'+escHtml(displayName(u))+'</b> ('+escHtml(displayHandle(u))+') just joined Sianap!',
+              time:'Just now', unread:true });
+            sendBrowserNotif({ text: displayName(u) + ' just joined Sianap!' });
+          }
+        }
+      });
+    }
   });
 
-  // Meetups
+  // MEETUPS: sync data only
   _fbDb.ref('sianap/' + K.MEETUPS).on('value', snap => {
     const val = snap.val(); if (!val) return;
-    const meetups = Object.values(val).filter(Boolean).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+    const meetups = Object.values(val).filter(Boolean)
+      .sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
     localStorage.setItem(K.MEETUPS, JSON.stringify(meetups));
     rtRenderMeetups(_meetupFilter);
     renderCalendar();
@@ -2245,7 +2274,7 @@ function doRegister(){
   setTimeout(()=>{
     const db=getUsers();
     const user={name,username:uname,email,phone,location:location||'India',
-      pwHash:hashPw(pw),provider:'email',
+      pwHash:hashPw(pw),provider:'email',joinedAt:Date.now(),
       avatar:'https://ui-avatars.com/api/?name='+encodeURIComponent(name)+'&background=6366f1&color=fff&bold=true&size=128',
       bio:'',specialty:'discuss',createdAt:new Date().toISOString()};
     db[email]=user; dbSet(K.USERS,db);
@@ -2676,52 +2705,61 @@ function updateLimit(v){
 // ═══════════════════════════════════════════════════════════════════
 let _searchTimer;
 function liveUserSearch(val){
-  const box=document.getElementById('user-search-results'); if(!box) return;
-  const q=(val||'').trim();
-  if(q.length<2){box.style.display='none';return;}
+  const box = document.getElementById('user-search-results'); if (!box) return;
+  // Strip @ prefix if user typed @username
+  const raw = (val||'').trim();
+  const q = raw.startsWith('@') ? raw.slice(1) : raw;
+  if (q.length < 1) { box.style.display='none'; return; }
   clearTimeout(_searchTimer);
-  // Fetch fresh user list from Firebase before searching
-  const runSearch=()=>{
-    const me=sesRead();
-    const all=Object.values(getUsers()).filter(u=>{
-      if(!u||!u.email) return false;
-      if(me&&u.email.toLowerCase()===me.email.toLowerCase()) return false;
-      const ql=q.toLowerCase();
-      return (u.name||'').toLowerCase().includes(ql)||(u.username||'').toLowerCase().includes(ql);
-    }).slice(0,8);
-    box.style.display='block';
-    if(!all.length){
-      box.innerHTML='<div style="padding:14px 16px;text-align:center;color:var(--sub);font-size:13px;">No users found for "'+escHtml(q)+'"</div>';
+
+  const runSearch = () => {
+    const me = sesRead();
+    const all = Object.values(getUsers()).filter(u => {
+      if (!u || !u.email) return false;
+      if (me && u.email.toLowerCase() === me.email.toLowerCase()) return false;
+      const ql = q.toLowerCase();
+      return (u.name||'').toLowerCase().includes(ql)
+          || (u.username||'').toLowerCase().includes(ql)
+          || u.email.toLowerCase().startsWith(ql)
+          || u.email.split('@')[0].toLowerCase().includes(ql);
+    }).slice(0, 8);
+
+    box.style.display = 'block';
+    if (!all.length) {
+      box.innerHTML = '<div style="padding:14px 16px;text-align:center;color:var(--sub);font-size:13px;">No users found for "'+escHtml(raw)+'"<br><span style="font-size:11px;">Try searching by name or @username</span></div>';
       return;
     }
-    box.innerHTML=all.map(u=>{
-      const following=me&&isFollowing(me.email,u.email);
-      const initials=(u.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)||'U';
-      const av=u.avatar
-        ?'<img src="'+escHtml(u.avatar)+'" style="width:42px;height:42px;border-radius:50%;object-fit:cover;flex-shrink:0;">'
-        :'<div style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;flex-shrink:0;">'+escHtml(initials)+'</div>';
-      const rating=getUserRating(u.email);
-      const ratingStr=rating?(' · ⭐'+rating.toFixed(1)):'';
-      return '<div style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--border);cursor:pointer;" onclick="openUserProfile(\''+escHtml(u.email)+'\')">'
-        +av
-        +'<div style="flex:1;min-width:0;">'
-        +'<div style="font-size:14px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+escHtml(u.name||'User')+'</div>'
-        +'<div style="font-size:12px;color:var(--sub);">'+escHtml(displayHandle(u))+ratingStr+'</div>'
-        +'</div>'
-        +'<button onclick="event.stopPropagation();rtToggleFollow(\''+escHtml(u.email)+'\',this)" '
-        +'style="padding:6px 14px;border-radius:20px;border:1.5px solid '+(following?'var(--border)':'#6366f1')+';background:'+(following?'var(--card2)':'#6366f1')+';color:'+(following?'var(--text)':'#fff')+';font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0;">'
-        +(following?'Following':'Follow')+'</button>'
-        +'</div>';
+    box.innerHTML = all.map(u => {
+      const following = me && isFollowing(me.email, u.email);
+      const initials = (u.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2) || 'U';
+      const av = u.avatar
+        ? '<img src="'+escHtml(u.avatar)+'" style="width:42px;height:42px;border-radius:50%;object-fit:cover;flex-shrink:0;">'
+        : '<div style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;flex-shrink:0;">'+escHtml(initials)+'</div>';
+      const rating = getUserRating(u.email);
+      const ratingStr = rating ? (' · ⭐'+rating.toFixed(1)) : '';
+      return '<div style="display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;" onmouseover="this.style.background=\'var(--card2)\'" onmouseout="this.style.background=\'\'" onclick="openUserProfile(\''+escHtml(u.email)+'\')">'
+        + av
+        + '<div style="flex:1;min-width:0;">'
+        + '<div style="font-size:14px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+escHtml(u.name||'User')+'</div>'
+        + '<div style="font-size:12px;color:#6366f1;font-weight:600;">'+escHtml(displayHandle(u))+'</div>'
+        + '<div style="font-size:11px;color:var(--sub);">'+(u.location?'📍'+escHtml(u.location)+' · ':'')+escHtml(u.email.split('@')[0])+ratingStr+'</div>'
+        + '</div>'
+        + '<button onclick="event.stopPropagation();rtToggleFollow(\''+escHtml(u.email)+'\',this)" '
+        + 'style="padding:7px 16px;border-radius:20px;border:1.5px solid '+(following?'var(--border)':'#6366f1')+';background:'+(following?'var(--card2)':'#6366f1')+';color:'+(following?'var(--text)':'#fff')+';font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0;transition:all .15s;">'
+        + (following?'Following':'Follow')+'</button>'
+        + '</div>';
     }).join('');
   };
-  _searchTimer=setTimeout(()=>{
-    if(_fbReady&&_fbDb){
-      _fbDb.ref('sianap/'+K.USERS).once('value').then(snap=>{
-        const v=snap.val(); if(v) localStorage.setItem(K.USERS,JSON.stringify(v));
+
+  _searchTimer = setTimeout(() => {
+    if (_fbReady && _fbDb) {
+      _fbDb.ref('sianap/'+K.USERS).once('value').then(snap => {
+        const v = snap.val();
+        if (v) localStorage.setItem(K.USERS, JSON.stringify(v));
         runSearch();
       }).catch(runSearch);
     } else { runSearch(); }
-  },300);
+  }, 250);
 }
 document.addEventListener('click',e=>{
   const box=document.getElementById('user-search-results'),inp=document.getElementById('user-search-input');
@@ -2915,11 +2953,21 @@ function rtRenderFeed(filter){
       +'<button onclick="rtAddComment(\''+post.id+'\')" style="padding:9px 14px;border-radius:12px;background:#6366f1;color:#fff;border:none;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0;">Post</button>'
       +'</div></div></div>';
   }).join('');
+  // Restore any comment sections that were open before re-render
+  _openComments.forEach(id => {
+    const el = document.getElementById('comments-'+id);
+    if (el) el.style.display = 'block';
+  });
 }
+// Track which comment sections are currently open
+const _openComments = new Set();
+
 function rtToggleComments(id){
-  const el=document.getElementById('comments-'+id); if(!el) return;
-  const open=el.style.display!=='none'; el.style.display=open?'none':'block';
-  if(!open) setTimeout(()=>{const i=document.getElementById('comment-input-'+id);if(i)i.focus();},100);
+  const el = document.getElementById('comments-'+id); if(!el) return;
+  const open = el.style.display !== 'none';
+  el.style.display = open ? 'none' : 'block';
+  if (open) { _openComments.delete(id); }
+  else { _openComments.add(id); setTimeout(()=>{const i=document.getElementById('comment-input-'+id);if(i)i.focus();},100); }
 }
 function rtToggleLike(postId){
   const me=sesRead(); if(!me){toast('Sign in to like','warn');return;}
@@ -2937,7 +2985,7 @@ function rtToggleLike(postId){
   }
   const el=document.getElementById('like-count-'+postId); if(el) el.textContent=likes[postId].length;
   const btn=el&&el.closest('button'); if(btn) btn.style.color=idx===-1?'#f43f5e':'var(--sub)';
-  bcBroadcast('POST_LIKE',{postId});
+  // Don't broadcast POST_LIKE — Firebase handles cross-device sync
 }
 function rtAddComment(postId){
   const me=sesRead(); if(!me){toast('Sign in to comment','warn');return;}
@@ -2974,7 +3022,8 @@ function rtAddComment(postId){
     section.insertBefore(card, inputRow||null);
   }
 
-  bcBroadcast('POST_COMMENT',{postId});
+  // Don't broadcast POST_COMMENT — Firebase handles cross-device sync
+  // BC broadcast would cause same-tab re-render which collapses comment sections
 }
 function rtDeletePost(postId){
   const me=sesRead(); if(!me) return;
@@ -3565,7 +3614,7 @@ function rtSubmitPost(){
       unread:true,
       postId:post.id,
     });
-    bcBroadcast('POST_NEW',{postId:post.id});
+    // Don't broadcast POST_NEW — Firebase value listener handles re-render
     document.getElementById('create-text').value='';
     document.getElementById('ai-output-panel').style.display='none';
     const ic=document.getElementById('ai-check-icon'),ms=document.getElementById('ai-check-msg');
@@ -3815,21 +3864,25 @@ function _spStep(){
 function _launch(){
   document.getElementById('splash').classList.add('out');
   document.getElementById('app').classList.add('on');
-  // Init Firebase first
   initFirebase();
   loadLocalNotifs();
   rtRenderFeed('all'); rtRenderMeetups('all'); renderCalendar();
   createFilter('discuss', document.querySelector('#tab-post .chip'));
-  const u=sesRead();
-  if(u){
+  const u = sesRead();
+  if (u) {
     applyUser(u); refreshProfileStats(); initWellness();
     fbSyncUser(u);
-    // Subscribe to real-time Firebase updates
-    fbSubscribeFeed();
-    // Request browser push notification permission
-    setTimeout(() => requestPushPermission(), 3000);
+  // Notify all existing users that someone new joined
+  if (_fbReady) {
+    fbNotifyAll({ id:'newuser_'+u.email+'_'+Date.now(), icon:'👋', bg:'rgba(34,197,94,0.1)',
+      text:'<b>'+escHtml(displayName(u))+'</b> ('+escHtml(displayHandle(u))+') just joined Sianap! 🎉',
+      time:'Just now', unread:true });
   }
-  rtStartPolling();
+    fbSubscribeFeed(); // starts Firebase listeners, stops polling if connected
+    setTimeout(() => requestPushPermission(), 3000);
+  } else {
+    rtStartPolling(); // not logged in — use polling fallback
+  }
   updateNotifBadge();
 }
 
@@ -3854,6 +3907,18 @@ function enterApp(user){
   document.getElementById('auth-screen').classList.add('gone');
   applyUser(user); _spStep(); initWellness();
   fbSyncUser(user);
+  // Notify all existing users about new signup (only on first login — check join time)
+  const isNewUser = !user.joinedAt || (Date.now() - user.joinedAt < 60000);
+  if (isNewUser) {
+    fbNotifyAll({
+      id: 'newuser_' + user.email.replace(/[.@]/g,'_'),
+      icon: '👋',
+      bg: 'rgba(34,197,94,0.1)',
+      text: '<b>' + escHtml(displayName(user)) + '</b> (' + escHtml(displayHandle(user)) + ') just joined Sianap! 🎉',
+      time: 'Just now',
+      unread: true,
+    });
+  }
 }
 
 // Stubs / compat
