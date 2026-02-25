@@ -7,6 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 
+
 /* ═══ AUTH SCREEN ═══════════════════════════════════════ */
 #auth-screen {
   position:fixed; inset:0; z-index:99999;
@@ -1188,45 +1189,49 @@ body.dark .settings-card > div { border-color:var(--border) !important; }
   overflow-y: auto;
 }
 
-
-/* ── Chat Bubble ── */
-@keyframes bubblePop { 0%{transform:scale(0);opacity:0} 80%{transform:scale(1.15)} 100%{transform:scale(1);opacity:1} }
-#chat-bubble.show { animation: bubblePop .35s cubic-bezier(.22,1,.36,1) both; }
-#chat-bubble-badge { display:none; }
-#chat-bubble-badge.on { display:flex !important; }
-
-
-/* ═══════════════════════════════════════════════════════
-   CHAT PANEL — left side on desktop, slide-up on mobile
-   ═══════════════════════════════════════════════════════ */
-:root { --chat-w: 300px; }
-
-/* ── CHAT PANEL — right side desktop / slide-up mobile ── */
+/* ════════════════════════════════════════════════
+   CHAT PANEL  (right sidebar)
+   ════════════════════════════════════════════════ */
 #chat-panel {
   position: fixed;
   top: var(--nav-h);
   right: 0;
-  width: var(--chat-w);
   bottom: 0;
-  background: var(--card);
+  width: var(--chat-panel-w);
+  background: var(--bg);
   border-left: 1px solid var(--border);
-  display: none;
+  display: none;           /* hidden by default */
   flex-direction: column;
   z-index: 350;
-  box-shadow: -2px 0 20px rgba(0,0,0,0.07);
+  box-shadow: -4px 0 24px rgba(0,0,0,0.08);
+  transition: none;
 }
-#chat-panel.open { display: flex; }
+#chat-panel.open {
+  display: flex;            /* shown when JS adds .open */
+}
+#chat-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  background: var(--card);
+}
+.chat-panel-view {
+  display: none;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.chat-panel-view.active { display: flex; }
 
-/* Desktop wide: always show panel, shrink feed */
+/* Desktop wide — shift feed to make room */
 @media (min-width: 1100px) {
-  #chat-panel { display: flex; }
-  body:not(.chat-hidden) .app-main { margin-right: var(--chat-w); }
+  body.chat-open .app-main { margin-right: var(--chat-panel-w); }
 }
-/* Medium desktop: panel toggled by button */
-@media (min-width: 769px) and (max-width: 1099px) {
-  body.chat-open .app-main { margin-right: var(--chat-w); }
-}
-/* Mobile: slide up from bottom as sheet */
+/* Mobile — panel slides up from bottom */
 @media (max-width: 768px) {
   #chat-panel {
     top: auto;
@@ -1240,88 +1245,57 @@ body.dark .settings-card > div { border-color:var(--border) !important; }
     transform: translateY(100%);
     transition: transform .3s cubic-bezier(.22,1,.36,1);
   }
-  #chat-panel.open { display: flex; transform: translateY(0); }
+  #chat-panel.open {
+    display: flex;
+    transform: translateY(0);
+  }
 }
 
-#chat-panel-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px 10px;
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
-}
-.chat-panel-view { display: none; flex-direction: column; flex: 1; overflow: hidden; }
-.chat-panel-view.active { display: flex; }
-.online-dot {
-  width: 9px; height: 9px; border-radius: 50%;
-  background: #22c55e; border: 2px solid var(--card);
-  position: absolute; bottom: 0; right: 0;
-  flex-shrink: 0;
-}
-.offline-dot {
-  width: 9px; height: 9px; border-radius: 50%;
-  background: #9ca3af; border: 2px solid var(--card);
-  position: absolute; bottom: 0; right: 0;
-}
-.user-av-wrap { position: relative; flex-shrink: 0; }
-@keyframes onlinePulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.4)} }
-.online-dot { animation: onlinePulse 2s ease infinite; }
-body.dark #chat-panel { background: var(--card); }
-
-/* ══ MESSAGES PANEL (right side, desktop) ══ */
-#chat-panel {
-  width: var(--chat-panel-w);
-  position: fixed;
-  top: var(--nav-h);
-  right: 0;
-  bottom: 0;
-  background: var(--bg);
-  border-left: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  z-index: 200;
-  transform: translateX(100%);       /* hidden by default */
-  transition: transform .3s cubic-bezier(.22,1,.36,1);
-}
-#chat-panel.open { transform: translateX(0); }  /* shown when .open */
-.chat-panel-view { display:none; flex-direction:column; flex:1; min-height:0; overflow:hidden; }
-.chat-panel-view.active { display:flex; }
-@media(max-width:900px){
-  .chat-panel { display:none; }
-  .chat-bubble-mobile { display:flex !important; }
-}
-@media(min-width:901px){
-  .chat-bubble-mobile { display:none !important; }
-  /* app-main gets right margin only when panel is open */
-  body.chat-open .app-main { margin-right: var(--chat-panel-w); }
-}
-
-/* Online presence dot */
-.online-dot {
-  width: 9px; height: 9px; border-radius: 50%;
-  background: #22c55e;
-  border: 2px solid var(--bg);
-  flex-shrink: 0;
-}
-.online-dot.offline { background: #9ca3af; }
-
-/* Chat conversation view inside panel */
-.panel-conv {
+/* ════════════════════════════════════════════════
+   CHAT BUBBLE (draggable floating button)
+   ════════════════════════════════════════════════ */
+#chat-bubble {
   display: none;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
+  position: fixed;
+  bottom: 80px;
+  right: 16px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg,#6366f1,#818cf8);
+  color: #fff;
+  font-size: 22px;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(99,102,241,.45);
+  z-index: 400;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.panel-conv.active { display: flex; }
-.panel-inbox { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.panel-inbox.hidden { display: none; }
+#chat-bubble-badge {
+  display: none;
+  position: absolute;
+  top: -3px; right: -3px;
+  min-width: 18px; height: 18px;
+  border-radius: 9px;
+  background: #f43f5e;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 2px solid var(--bg);
+}
+#chat-bubble-badge.on { display: flex; }
+@keyframes bubblePop {
+  0%   { transform: scale(0); opacity: 0; }
+  80%  { transform: scale(1.12); }
+  100% { transform: scale(1); opacity: 1; }
+}
+#chat-bubble.show { animation: bubblePop .35s cubic-bezier(.22,1,.36,1) both; }
 
-@keyframes msgSlideIn {
-  from { opacity:0; transform:translateY(6px); }
-  to   { opacity:1; transform:translateY(0); }
-}
-.msg-new { animation: msgSlideIn .2s ease both; }
 </style>
   <!-- Firebase Realtime Database -->
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -1956,7 +1930,20 @@ body.dark #chat-panel { background: var(--card); }
       </div>
       <!-- Actions -->
       <div style="display:flex;gap:10px;padding:8px 24px 24px;">
-        <button onclick="closeDeleteModal()" style="flex:1;padding:12px;border-radius:14px;backg// ═══════════════════════════════════════════════════════════════════
+        <button onclick="closeDeleteModal()" style="flex:1;padding:12px;border-radius:14px;ground:var(--card2);color:var(--text);border:1px solid var(--border);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;">Cancel</button>
+        <button id="btn-confirm-delete" onclick="confirmDeleteAccount()" disabled
+          style="flex:1;padding:12px;border-radius:14px;background:#ef4444;color:#fff;border:none;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;opacity:.4;transition:opacity .2s;">
+          Delete Forever
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<script>
+
+// ═══════════════════════════════════════════════════════════════════
 //  SIANAP v3  ·  REAL-TIME  ·  AI-powered  ·  Full profile modals
 // ═══════════════════════════════════════════════════════════════════
 
@@ -1991,14 +1978,13 @@ function bcBroadcast(t,p){ try{ BC.postMessage({type:t,payload:p}); }catch(e){} 
 // 3. Go to Build → Realtime Database → Create database → Test mode
 // ─────────────────────────────────────────────────────────────────
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDwmjIifuQlESY0tep2aVKLo9zFug4IYH0",
-  authDomain: "sianap-community.firebaseapp.com",
-  databaseURL: "https://sianap-community-default-rtdb.firebaseio.com",
-  projectId: "sianap-community",
-  storageBucket: "sianap-community.firebasestorage.app",
-  messagingSenderId: "89920950965",
-  appId: "1:89920950965:web:abb46172915febe5b5a4fc",
-  measurementId: "G-G06GW5J6KN"
+  apiKey:            "PASTE_apiKey_HERE",
+  authDomain:        "PASTE_authDomain_HERE",
+  databaseURL:       "PASTE_databaseURL_HERE",
+  projectId:         "PASTE_projectId_HERE",
+  storageBucket:     "PASTE_storageBucket_HERE",
+  messagingSenderId: "PASTE_messagingSenderId_HERE",
+  appId:             "PASTE_appId_HERE"
 };
 
 // ── Init Firebase ─────────────────────────────────────────────────
@@ -3028,9 +3014,6 @@ function showImageSourcePicker(target){
   if(t) t.textContent=target==='avatar'?'Choose Profile Photo':'Choose Cover Photo';
   const picker=document.getElementById('img-source-picker');
   if(picker) picker.style.display='flex';
-}
-function closeImagePicker(){
-  const picker=document.getElementById('img-source-picker'); if(picker) picker.style.display='none';
 }
 function pickImageSource(source){
   closeImagePicker();
@@ -4486,22 +4469,6 @@ function updateChatBubbleBadge() {
   badge.classList.toggle('on', total > 0);
 }
 
-function openChatInbox() {
-  const me = sesRead(); if (!me) { toast('Sign in to chat','warn'); return; }
-  if (window.innerWidth > 900) { openChatPanelSidebar(); return; }
-  // Mobile: use full-screen modal
-  _inboxOpen = true;
-  if (!document.getElementById('chat-modal')) buildChatModal();
-  document.getElementById('chat-modal').style.display = 'flex';
-  document.getElementById('chat-header').style.display = 'flex';
-  document.getElementById('chat-inbox-header').style.display = 'flex';
-  document.getElementById('chat-messages-area').style.display = 'none';
-  document.getElementById('chat-input-area').style.display = 'none';
-  document.getElementById('chat-inbox-content').style.display = 'flex';
-  document.getElementById('chat-header-title').textContent = '💬 Messages';
-  renderChatInbox();
-}
-
 function renderChatInbox() {
   const me = sesRead(); if (!me) return;
   const inboxEl = document.getElementById('chat-inbox-content'); if (!inboxEl) return;
@@ -4562,35 +4529,6 @@ let _chatListener = null;
 
 function getChatKey(a, b) {
   return [a, b].map(e=>e.replace(/[.@]/g,'_')).sort().join('__');
-}
-function openChat(targetEmail) {
-  const me = sesRead(); if (!me) { toast('Sign in to chat','warn'); return; }
-  // On desktop, use the side panel instead of modal
-  if (window.innerWidth > 900) { panelOpenChat(targetEmail); return; }
-  _chatTarget = targetEmail;
-  _inboxOpen = false;
-  if (!document.getElementById('chat-modal')) buildChatModal();
-  const modal = document.getElementById('chat-modal');
-  modal.style.display = 'flex';
-
-  // Switch to conversation view
-  document.getElementById('chat-inbox-header').style.display = 'none';
-  document.getElementById('chat-inbox-content').style.display = 'none';
-  document.getElementById('chat-messages-area').style.display = 'flex';
-  document.getElementById('chat-messages-area').style.flexDirection = 'column';
-  document.getElementById('chat-input-area').style.display = 'flex';
-
-  const users = getUsers();
-  const target = users[targetEmail] || users[targetEmail.toLowerCase()] || {};
-  document.getElementById('chat-header-title').textContent = displayName(target) || targetEmail.split('@')[0];
-  document.getElementById('chat-target-handle').textContent = displayHandle(target);
-  const initials = (target.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)||'U';
-  const av = target.avatar
-    ? '<img src="'+escHtml(target.avatar)+'" style="width:36px;height:36px;border-radius:50%;object-fit:cover;">'
-    : '<div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;">'+escHtml(initials)+'</div>';
-  document.getElementById('chat-target-av').innerHTML = av;
-  document.getElementById('chat-messages-area').innerHTML = '';
-  loadChatMessages();
 }
 function buildChatModal() {
   if (document.getElementById('chat-modal')) return;
@@ -4876,14 +4814,6 @@ function openChatPanel() {
   renderCpInbox();
   refreshOnlineUsers();
 }
-function closeChatPanel() {
-  const panel = document.getElementById('chat-panel');
-  if (!panel) return;
-  panel.classList.remove('open');
-  document.body.classList.remove('chat-open');
-  const bubble = document.getElementById('chat-bubble');
-  if (bubble) bubble.style.display = 'flex';
-}
 function toggleChatPanel() {
   const panel = document.getElementById('chat-panel');
   if (!panel) return;
@@ -4903,18 +4833,6 @@ function showCpView(view) {
   const backBtn = document.getElementById('chat-panel-back');
   if (backBtn) backBtn.style.display = view==='chat' ? 'block' : 'none';
 }
-function chatPanelBack() {
-  // Unsubscribe conversation listener
-  if (_panelListener) { try{_panelListener();}catch(e){} _panelListener=null; }
-  _panelTarget = null;
-  // Reset header
-  document.getElementById('chat-panel-title').textContent = '💬 Messages';
-  document.getElementById('chat-panel-sub').textContent = '';
-  document.getElementById('chat-panel-av').innerHTML = '';
-  showCpView('inbox');
-  renderCpInbox();
-}
-
 /* ── Inbox ── */
 function renderCpInbox() {
   const me = sesRead(); if (!me) return;
@@ -4973,92 +4891,8 @@ function renderCpInbox() {
 }
 
 /* ── Open a single conversation ── */
-function openPanelChat(targetEmail) {
-  const me = sesRead(); if (!me) return;
-  _panelTarget = targetEmail;
-  const users = getUsers();
-  const target = users[targetEmail] || users[targetEmail.toLowerCase()] || {};
-  const isOnline = isUserOnline(targetEmail);
-
-  // Update header
-  const initials = (target.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)||'U';
-  const av = target.avatar
-    ?'<img src="'+target.avatar+'" style="width:34px;height:34px;border-radius:50%;object-fit:cover;">'
-    :'<div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;">'+initials+'</div>';
-  document.getElementById('chat-panel-av').innerHTML = '<div class="user-av-wrap">'+av+'<div class="'+(isOnline?'online-dot':'offline-dot')+'"></div></div>';
-  document.getElementById('chat-panel-title').textContent = displayName(target)||targetEmail.split('@')[0];
-  document.getElementById('chat-panel-sub').textContent = isOnline ? '🟢 Online' : 'Offline';
-  showCpView('chat');
-
-  const msgEl = document.getElementById('cp-messages');
-  if (msgEl) msgEl.innerHTML = '';
-
-  // Mark read
-  const chatKey = 'snp_chat_'+getChatKey(me.email, targetEmail);
-  localStorage.setItem('_chatread_'+chatKey, Date.now().toString());
-  updateChatBubbleBadge();
-
-  // Load + subscribe
-  const cached = JSON.parse(localStorage.getItem(chatKey)||'[]');
-  renderCpMessages(cached);
-
-  if (_panelListener) { try{_panelListener();}catch(e){} _panelListener=null; }
-  if (_fbReady&&_fbDb) {
-    const ref = _fbDb.ref('sianap/snp_chat/'+getChatKey(me.email, targetEmail));
-    ref.on('value', snap=>{
-      const val=snap.val();
-      const msgs=val?Object.values(val).sort((a,b)=>a.ts-b.ts):[];
-      localStorage.setItem(chatKey, JSON.stringify(msgs));
-      localStorage.setItem('_chatread_'+chatKey, Date.now().toString());
-      renderCpMessages(msgs);
-      updateChatBubbleBadge();
-    });
-    _panelListener = ()=>ref.off('value');
-  }
-
-  // Focus input
-  setTimeout(()=>{const inp=document.getElementById('cp-chat-input');if(inp)inp.focus();},100);
-}
-
 /* ── Render messages ── */
-function renderCpMessages(msgs) {
-  const me = sesRead();
-  const el = document.getElementById('cp-messages'); if (!el) return;
-  if (!msgs.length) {
-    el.innerHTML = '<div style="text-align:center;color:var(--sub);font-size:12px;padding:30px 12px;">Say hello! 👋</div>';
-    return;
-  }
-  el.innerHTML = msgs.map(m=>{
-    const mine = m.from===me.email;
-    return '<div style="display:flex;justify-content:'+(mine?'flex-end':'flex-start')+';">'
-      +'<div style="max-width:78%;padding:7px 11px;border-radius:'+(mine?'16px 16px 3px 16px':'16px 16px 16px 3px')+';background:'+(mine?'#6366f1':'var(--card2)')+';color:'+(mine?'#fff':'var(--text)')+';font-size:13px;line-height:1.5;word-break:break-word;">'
-      +escHtml(m.text)
-      +'<div style="font-size:9px;opacity:.55;margin-top:2px;text-align:right;">'+rtTimeAgo(m.ts)+'</div>'
-      +'</div></div>';
-  }).join('');
-  el.scrollTop = el.scrollHeight;
-}
-
 /* ── Send message ── */
-function sendPanelMessage() {
-  const me=sesRead(); if(!me||!_panelTarget) return;
-  const inp=document.getElementById('cp-chat-input'); if(!inp) return;
-  const text=inp.value.trim(); if(!text) return;
-  inp.value='';
-  const msg={id:uid(),from:me.email,text,ts:Date.now()};
-  const chatKey=getChatKey(me.email,_panelTarget);
-  const stored=JSON.parse(localStorage.getItem('snp_chat_'+chatKey)||'[]');
-  stored.push(msg);
-  localStorage.setItem('snp_chat_'+chatKey,JSON.stringify(stored));
-  renderCpMessages(stored);
-  if(_fbReady&&_fbDb){
-    _fbDb.ref('sianap/snp_chat/'+chatKey+'/'+msg.id).set(msg).catch(()=>{});
-    fbNotifyUser(_panelTarget,{id:'chat_'+msg.id,icon:'💬',bg:'rgba(99,102,241,0.1)',
-      text:'<b>'+escHtml(displayName(me))+'</b>: '+escHtml(text.slice(0,60)),
-      time:'Just now',unread:true,chatFrom:me.email});
-  }
-}
-
 /* ── Online presence ── */
 function initPresence() {
   const me=sesRead(); if(!me||!_fbReady||!_fbDb) return;
@@ -5393,12 +5227,10 @@ function renderPanelInbox() {
 }
 
 function closeChatPanel() {
-  const panel = document.getElementById('chat-panel-sidebar');
-  if (panel) {
-    panel.style.transform = 'translateX(100%)';
-    panel.style.pointerEvents = 'none';
-  }
-  // Show the chat bubble when panel closes
+  const panel = document.getElementById('chat-panel');
+  if (!panel) return;
+  panel.classList.remove('open');
+  document.body.classList.remove('chat-open');
   const bubble = document.getElementById('chat-bubble');
   if (bubble) bubble.style.display = 'flex';
 }
@@ -5756,6 +5588,8 @@ Object.assign(window,{
   renderPanelInbox,renderPanelMessages,
   showDeleteAccountModal,closeDeleteModal,validateDeletePw,confirmDeleteAccount,
 });
+
+
 
 </script>
 </body>
