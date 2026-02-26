@@ -1397,7 +1397,9 @@ body.dark #chat-panel { background: var(--card); }
         <div class="un-msg hint" id="un-msg">3–20 chars · letters, numbers, underscores</div>
       </div>
       <div class="af"><label>EMAIL</label>
-        <input type="email" id="rg-email" placeholder="you@example.com" autocomplete="email">
+        <input type="email" id="rg-email" placeholder="you@example.com" autocomplete="email" oninput="liveCheckEmail(this.value)">
+        <span class="un-ico" id="em-ico"></span>
+        <div class="un-msg hint" id="em-msg"></div>
       </div>
       <div class="af"><label>PHONE NUMBER</label>
         <input type="tel" id="rg-phone" placeholder="+91 98765 43210" autocomplete="tel">
@@ -1507,11 +1509,16 @@ body.dark #chat-panel { background: var(--card); }
         <select id="langSelect" onchange="setLang(this.value)" style="appearance:none;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:6px 26px 6px 10px;font-size:12px;font-weight:600;color:var(--text);outline:none;cursor:pointer;">
           <option value="en">🌐 EN</option>
           <option value="hi">🇮🇳 हिंदी</option>
-          <option value="pa">ਪੰਜਾਬੀ</option>
+          <option value="pa">☬ ਪੰਜਾਬੀ</option>
           <option value="ta">தமிழ்</option>
-          <option value="kn">ಕನ್ನಡ</option>
           <option value="te">తెలుగు</option>
+          <option value="kn">ಕನ್ನಡ</option>
+          <option value="bn">বাংলা</option>
           <option value="mr">मराठी</option>
+          <option value="gu">ગુજરાતી</option>
+          <option value="ml">മലയാളം</option>
+          <option value="or">ଓଡ଼ିଆ</option>
+          <option value="ur">اردو</option>
         </select>
         <span style="position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:10px;color:var(--sub);pointer-events:none;">▾</span>
       </div>
@@ -1803,6 +1810,11 @@ body.dark #chat-panel { background: var(--card); }
         <div style="font-size:20px;font-weight:900;color:var(--text);letter-spacing:-.5px;">🔔 Notifications</div>
         <button onclick="markAllNotifsRead()" style="font-size:12px;color:#6366f1;font-weight:700;background:none;border:none;cursor:pointer;font-family:inherit;padding:4px 8px;">Mark all read</button>
       </div>
+      <!-- Follow Requests Section -->
+      <div id="follow-requests-section" style="display:none;margin:0 12px 10px;">
+        <div style="font-size:12px;font-weight:800;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">👥 Follow Requests</div>
+        <div id="follow-requests-list"></div>
+      </div>
       <div id="notif-list" style="padding:0 12px 80px;"></div>
     </div>
 
@@ -1916,12 +1928,12 @@ body.dark #chat-panel { background: var(--card); }
     <!-- VIEW 2: Active conversation -->
     <div id="cp-chat-view" class="chat-panel-view" style="flex-direction:column;">
       <div id="cp-messages" style="flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px;"></div>
-      <div style="display:flex;gap:8px;padding:8px 10px;border-top:1px solid var(--border);align-items:flex-end;">
-        <textarea id="cp-chat-input" placeholder="Type a message…" rows="1"
-          style="flex:1;padding:9px 13px;border-radius:20px;border:1.5px solid var(--border);background:var(--card2);color:var(--text);font-size:13px;font-family:inherit;outline:none;resize:none;box-sizing:border-box;max-height:90px;"
-          onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendPanelMessage();}"></textarea>
+      <div style="display:flex;gap:8px;padding:8px 10px;border-top:1px solid var(--border);align-items:flex-end;box-sizing:border-box;width:100%;">
         <button onclick="sendPanelMessage()"
-          style="width:38px;height:38px;border-radius:50%;background:#6366f1;color:#fff;border:none;font-size:16px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;">➤</button>
+          style="width:38px;height:38px;min-width:38px;border-radius:50%;background:#6366f1;color:#fff;border:none;font-size:16px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;">➤</button>
+        <textarea id="cp-chat-input" placeholder="Type a message…" rows="1"
+          style="flex:1;min-width:0;padding:9px 13px;border-radius:20px;border:1.5px solid var(--border);background:var(--card2);color:var(--text);font-size:13px;font-family:inherit;outline:none;resize:none;box-sizing:border-box;max-height:90px;"
+          onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendPanelMessage();}"></textarea>
       </div>
     </div>
 
@@ -1955,11 +1967,11 @@ body.dark #chat-panel { background: var(--card); }
         </div>
       </div>
       <div id="cps-messages" style="flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px;"></div>
-      <div style="display:flex;gap:8px;padding:8px 10px;border-top:1px solid var(--border);background:var(--card);align-items:flex-end;flex-shrink:0;">
+      <div style="display:flex;gap:8px;padding:8px 10px;border-top:1px solid var(--border);background:var(--card);align-items:flex-end;flex-shrink:0;box-sizing:border-box;width:100%;">
+        <button onclick="panelSendMessage()" style="width:36px;height:36px;min-width:36px;border-radius:50%;background:#6366f1;color:#fff;border:none;font-size:16px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;">➤</button>
         <textarea id="cps-input" placeholder="Message…" rows="1"
-          style="flex:1;padding:8px 12px;border-radius:18px;border:1.5px solid var(--border);background:var(--card2);color:var(--text);font-size:13px;font-family:inherit;outline:none;resize:none;box-sizing:border-box;max-height:80px;line-height:1.4;"
+          style="flex:1;min-width:0;padding:8px 12px;border-radius:18px;border:1.5px solid var(--border);background:var(--card2);color:var(--text);font-size:13px;font-family:inherit;outline:none;resize:none;box-sizing:border-box;max-height:80px;line-height:1.4;"
           onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();panelSendMessage();}"></textarea>
-        <button onclick="panelSendMessage()" style="width:36px;height:36px;border-radius:50%;background:#6366f1;color:#fff;border:none;font-size:16px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;">➤</button>
       </div>
     </div>
   </aside>
@@ -2121,8 +2133,14 @@ function fbSubscribeFeed() {
 
   // POSTS
   _fbDb.ref('sianap/' + K.POSTS).on('value', snap => {
-    const val = snap.val(); if (!val) return;
-    const posts = Object.values(val).filter(Boolean).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+    const val = snap.val();
+    // Merge Firebase posts with any locally-stored posts (e.g. posted while offline)
+    const localPosts = JSON.parse(localStorage.getItem(K.POSTS) || '[]');
+    const fbPosts = val ? Object.values(val).filter(Boolean) : [];
+    // Deduplicate by id — Firebase wins for shared posts, local fills any gaps
+    const merged = [...fbPosts];
+    localPosts.forEach(lp => { if (!merged.find(fp => fp.id === lp.id)) merged.push(lp); });
+    const posts = merged.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
     localStorage.setItem(K.POSTS, JSON.stringify(posts));
     const me = sesRead();
     if (me) {
@@ -2236,11 +2254,17 @@ function fbSubscribeFeed() {
 
 // ── Write to Firebase (overrides for posts/meetups to use FB path) ──
 function fbPushPost(post) {
+  // Always save locally first so the author can always see their own post
+  const existing = JSON.parse(localStorage.getItem(K.POSTS)||'[]');
+  if (!existing.find(p => p.id === post.id)) {
+    existing.unshift(post);
+    localStorage.setItem(K.POSTS, JSON.stringify(existing));
+  }
   if (_fbReady && _fbDb) {
-    // Use push() for auto-keyed child, but store by post.id for easy lookup
     _fbDb.ref('sianap/' + K.POSTS + '/' + post.id).set(post)
       .catch(e => console.warn('FB post write:', e));
   }
+  rtRenderFeed(_currentFilter);
 }
 function fbUpdateLikes(likes) {
   if (_fbReady && _fbDb) {
@@ -2332,8 +2356,61 @@ function sendBrowserNotif(n) {
   } catch(e) {}
 }
 
+// ── Follow Requests Section ───────────────────────────────────────
+function renderFollowRequestsSection() {
+  const me = sesRead(); if (!me) return;
+  const section = document.getElementById('follow-requests-section');
+  const list = document.getElementById('follow-requests-list');
+  if (!section || !list) return;
+  const reqs = getFollowReqs();
+  // Get people who sent ME a follow request
+  const requesters = reqs[me.email] || reqs[me.email.replace(/[.@]/g,'_')] || [];
+  if (!requesters.length) {
+    section.style.display = 'none';
+    return;
+  }
+  section.style.display = 'block';
+  const users = getUsers();
+  list.innerHTML = requesters.map(email => {
+    const u = users[email] || users[email.toLowerCase()] || { email };
+    const initials = (u.name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2)||'U';
+    const av = u.avatar
+      ? '<img src="'+escHtml(u.avatar)+'" style="width:42px;height:42px;border-radius:50%;object-fit:cover;flex-shrink:0;">'
+      : '<div style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#FF9933);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0;">'+escHtml(initials)+'</div>';
+    const safeEmail = escHtml(email);
+    return '<div style="display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:10px 12px;margin-bottom:8px;" id="freq-'+email.replace(/[.@]/g,'_')+'">'
+      + av
+      + '<div style="flex:1;min-width:0;">'
+      + '<div style="font-size:14px;font-weight:700;color:var(--text);">'+escHtml(displayName(u))+'</div>'
+      + '<div style="font-size:12px;color:var(--sub);">'+escHtml(displayHandle(u))+' wants to follow you</div>'
+      + '</div>'
+      + '<div style="display:flex;gap:6px;flex-shrink:0;">'
+      + '<button onclick="acceptFollowReqFromSection(\''+safeEmail+'\')" style="padding:7px 12px;border-radius:12px;background:#22c55e;color:#fff;border:none;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✓ Accept</button>'
+      + '<button onclick="declineFollowReqFromSection(\''+safeEmail+'\')" style="padding:7px 12px;border-radius:12px;background:var(--card2);color:var(--sub);border:1px solid var(--border);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✕</button>'
+      + '</div></div>';
+  }).join('');
+}
+function acceptFollowReqFromSection(email) {
+  acceptFollowRequest(email);
+  const el = document.getElementById('freq-'+email.replace(/[.@]/g,'_'));
+  if (el) { el.style.opacity='0'; el.style.transition='opacity .2s'; setTimeout(()=>el.remove(),200); }
+  setTimeout(renderFollowRequestsSection, 250);
+  // Also dismiss any matching notif
+  const n = _localNotifs.find(n => n.type==='follow_request' && n.fromEmail===email);
+  if (n) { _localNotifs = _localNotifs.map(x => x.id===n.id ? {...x, type:'follow_accepted', unread:false} : x); saveLocalNotifs(); updateNotifBadge(); }
+}
+function declineFollowReqFromSection(email) {
+  declineFollowRequest(email);
+  const el = document.getElementById('freq-'+email.replace(/[.@]/g,'_'));
+  if (el) { el.style.opacity='0'; el.style.transition='opacity .2s'; setTimeout(()=>el.remove(),200); }
+  setTimeout(renderFollowRequestsSection, 250);
+  const n = _localNotifs.find(n => n.type==='follow_request' && n.fromEmail===email);
+  if (n) dismissNotif(n.id);
+}
+
 // ── Notif UI ──────────────────────────────────────────────────────
 function renderNotifList() {
+  renderFollowRequestsSection();
   const list = document.getElementById('notif-list');
   if (!list) return;
   if (!_localNotifs.length) {
@@ -2581,31 +2658,77 @@ function liveCheckUsername(val){
   const valid=/^[a-zA-Z0-9_]{3,20}$/.test(val);
   if(!valid){
     ico.className='un-ico taken';ico.textContent='✗';
-    msg.className='un-msg taken';msg.textContent=val.length<3?'Too short':'Only letters, numbers, underscores';
+    msg.className='un-msg taken';msg.textContent=val.length<3?'Too short (min 3 chars)':'Only letters, numbers, underscores allowed';
     inp.classList.add('aerr');inp.classList.remove('aok');return;
   }
   ico.className='un-ico checking';ico.textContent='⏳';
   msg.className='un-msg hint';msg.textContent='Checking availability…';
   clearTimeout(_unTimer);
   _unTimer=setTimeout(()=>{
-    const show=(taken)=>{
+    const showResult=(allUsers)=>{
+      const taken=Object.values(allUsers).some(u=>u&&(u.username||'').toLowerCase()===val.toLowerCase());
       ico.className='un-ico '+(taken?'taken':'free');ico.textContent=taken?'✗':'✓';
       msg.className='un-msg '+(taken?'taken':'free');
-      msg.textContent=taken?'@'+val+' is already taken — try another':'@'+val+' is available! 🎉';
+      if(taken){
+        // Generate 3 suggestions
+        const takenSet=new Set(Object.values(allUsers).map(u=>(u.username||'').toLowerCase()));
+        const suggestions=[];
+        const base=val.replace(/\d+$/,'').slice(0,14); // strip trailing numbers
+        for(let i=2;suggestions.length<3;i++){
+          const c=base+i; if(!takenSet.has(c)) suggestions.push('@'+c);
+        }
+        const nameBase=(document.getElementById('rg-name').value||'').split(' ')[0].toLowerCase().replace(/[^a-z]/g,'');
+        if(nameBase&&!takenSet.has(nameBase+'_ai')&&suggestions.length<4) suggestions.unshift('@'+nameBase+'_ai');
+        msg.innerHTML='@'+val+' is taken 😔 Try: <span style="color:#6366f1;font-weight:700;cursor:pointer;" onclick="applyUsername(\''+suggestions[0].slice(1)+'\')">'+suggestions[0]+'</span>'+(suggestions[1]?', <span style="color:#6366f1;font-weight:700;cursor:pointer;" onclick="applyUsername(\''+suggestions[1].slice(1)+'\')">'+suggestions[1]+'</span>':'');
+      } else {
+        msg.textContent='@'+val+' is available! 🎉';
+      }
       inp.classList.toggle('aerr',taken);inp.classList.toggle('aok',!taken);
     };
-    // Check local first
-    if(userByUsername(val)){show(true);return;}
-    // Then Firebase
+    // Always check Firebase first (source of truth)
     if(_fbReady&&_fbDb){
       _fbDb.ref('sianap/'+K.USERS).once('value').then(snap=>{
         const fbU=snap.val()||{};
         if(Object.keys(fbU).length) localStorage.setItem(K.USERS,JSON.stringify(fbU));
-        const taken=Object.values(fbU).some(u=>u&&(u.username||'').toLowerCase()===val.toLowerCase());
-        show(taken);
-      }).catch(()=>show(false));
-    } else { show(false); }
-  },400);
+        showResult(fbU);
+      }).catch(()=>showResult(dbGet(K.USERS)||{}));
+    } else {
+      showResult(dbGet(K.USERS)||{});
+    }
+  },500);
+}
+function applyUsername(uname){
+  const inp=document.getElementById('rg-user'); if(!inp) return;
+  inp.value=uname; liveCheckUsername(uname);
+}
+let _emTimer;
+function liveCheckEmail(val){
+  const ico=document.getElementById('em-ico'),msg=document.getElementById('em-msg'),inp=document.getElementById('rg-email');
+  if(!ico||!msg||!inp) return;
+  val=(val||'').trim().toLowerCase();
+  if(!val){ico.textContent='';msg.textContent='';inp.className='';return;}
+  if(!/\S+@\S+\.\S+/.test(val)){
+    ico.className='un-ico taken';ico.textContent='✗';
+    msg.className='un-msg taken';msg.textContent='Enter a valid email address';
+    inp.classList.add('aerr');inp.classList.remove('aok');return;
+  }
+  ico.className='un-ico checking';ico.textContent='⏳';
+  msg.className='un-msg hint';msg.textContent='Checking…';
+  clearTimeout(_emTimer);
+  _emTimer=setTimeout(()=>{
+    const check=(allUsers)=>{
+      const taken=Object.values(allUsers).some(u=>u&&(u.email||'').toLowerCase()===val);
+      ico.className='un-ico '+(taken?'taken':'free');ico.textContent=taken?'✗':'✓';
+      msg.className='un-msg '+(taken?'taken':'free');
+      msg.textContent=taken?'Email already registered — sign in instead! 👉':'Email is available ✓';
+      inp.classList.toggle('aerr',taken);inp.classList.toggle('aok',!taken);
+    };
+    if(_fbReady&&_fbDb){
+      _fbDb.ref('sianap/'+K.USERS).once('value').then(snap=>{
+        check(snap.val()||{});
+      }).catch(()=>check(dbGet(K.USERS)||{}));
+    } else { check(dbGet(K.USERS)||{}); }
+  },600);
 }
 function liveCheckPw(val){
   const fill=document.getElementById('pws-fill'),lbl=document.getElementById('pws-lbl'); if(!fill||!lbl) return;
@@ -2650,115 +2773,193 @@ function doLogin(){
   const tryLogin = (user) => {
     if(!user){
       setBtnLoading('btn-login',false);
-      toast('No account found — please sign up!','err',4000);
+      toast('No account found with this email — please sign up!','err',4500);
       eEl.classList.add('aerr');return;
     }
-    if(user.pwHash!==hashPw(pw)){
+    if(!user.pwHash || user.pwHash!==hashPw(pw)){
       setBtnLoading('btn-login',false);
-      toast('Incorrect password','err');
+      toast('Incorrect password — please try again','err');
       pEl.classList.add('aerr');pEl.value='';pEl.focus();return;
     }
-    // Update localStorage with fresh Firebase data
+    // Sync fresh data to localStorage cache
     const db=dbGet(K.USERS)||{};
     db[email]=user; dbSet(K.USERS,db);
     sesWrite(user);
-    toast('Welcome back, '+displayName(user)+'! 👋','ok',2000);
+    toast('Welcome back, '+displayName(user)+'! 👋','ok',2500);
     setTimeout(()=>enterApp(user),700);
   };
 
   if(_fbReady && _fbDb){
+    // Always check Firebase first — it's the source of truth
     const safeKey = email.replace(/[.@]/g,'_');
     _fbDb.ref('sianap/'+K.USERS+'/'+safeKey).once('value').then(snap=>{
-      const user = snap.val();
-      if(user){
-        // Sync to localStorage
-        const db=dbGet(K.USERS)||{};
-        db[email]=user; dbSet(K.USERS,db);
-        tryLogin(user);
-      } else {
-        // Not found by safe key — try searching all users
-        return _fbDb.ref('sianap/'+K.USERS).once('value').then(snap2=>{
-          const all=snap2.val()||{};
-          const found=Object.values(all).find(u=>u&&u.email&&u.email.toLowerCase()===email);
-          tryLogin(found||userByEmail(email));
-        });
-      }
+      let user = snap.val();
+      if(user){ tryLogin(user); return; }
+      // Try scanning all users (in case stored under different key)
+      return _fbDb.ref('sianap/'+K.USERS).once('value').then(snap2=>{
+        const all=snap2.val()||{};
+        const found=Object.values(all).find(u=>u&&(u.email||'').toLowerCase()===email);
+        if(found){ tryLogin(found); return; }
+        // Truly not found in Firebase — check if account exists in local (offline scenario)
+        const localUser = userByEmail(email);
+        if(localUser && localUser.pwHash === hashPw(pw)){
+          // Re-sync to Firebase
+          _fbDb.ref('sianap/'+K.USERS+'/'+safeKey).set(localUser).catch(()=>{});
+          sesWrite(localUser);
+          toast('Welcome back, '+displayName(localUser)+'! 👋','ok',2500);
+          setTimeout(()=>enterApp(localUser),700);
+        } else {
+          tryLogin(null);
+        }
+      });
     }).catch(()=>{
-      // Firebase failed — try localStorage
+      // Firebase unreachable — fall back to localStorage
       tryLogin(userByEmail(email));
     });
   } else {
-    setTimeout(()=>tryLogin(userByEmail(email)), 600);
+    // Firebase not ready — try localStorage
+    setTimeout(()=>tryLogin(userByEmail(email)), 300);
   }
 }
 function doRegister(){
   const name=(document.getElementById('rg-name').value||'').trim();
-  const uname=(document.getElementById('rg-user').value||'').trim();
+  const uname=(document.getElementById('rg-user').value||'').trim().toLowerCase();
   const email=(document.getElementById('rg-email').value||'').trim().toLowerCase();
   const phone=(document.getElementById('rg-phone').value||'').trim();
   const location=(document.getElementById('rg-location').value||'').trim();
   const pw=(document.getElementById('rg-pw').value||'');
   const pw2=(document.getElementById('rg-pw2').value||'');
-  if(!name){toast('Please enter your name','err');return;}
-  if(!uname||!/^[a-zA-Z0-9_]{3,20}$/.test(uname)){toast('Choose a valid username (3-20 chars)','err');return;}
-  if(!email||!/\S+@\S+\.\S+/.test(email)){toast('Valid email required','err');return;}
-  if(!phone||phone.replace(/\D/g,'').length<8){toast('Enter a valid phone number','err');return;}
+
+  // --- Client-side validation ---
+  if(!name){toast('Please enter your full name','err');document.getElementById('rg-name').focus();return;}
+  if(!uname||!/^[a-zA-Z0-9_]{3,20}$/.test(uname)){
+    toast('Username must be 3–20 characters: letters, numbers, underscores only','err');
+    document.getElementById('rg-user').focus();return;
+  }
+  if(!email||!/\S+@\S+\.\S+/.test(email)){
+    toast('Please enter a valid email address','err');
+    document.getElementById('rg-email').focus();return;
+  }
+  const phoneDigits = phone.replace(/\D/g,'');
+  if(!phone || phoneDigits.length < 8){
+    toast('Please enter a valid phone number (min 8 digits)','err');
+    document.getElementById('rg-phone').focus();return;
+  }
   if(pw.length<8){toast('Password must be at least 8 characters','err');return;}
   if(pw!==pw2){toast('Passwords do not match','err');return;}
+
   setBtnLoading('btn-register',true);
 
-  const user={name,username:uname,email,phone,
-    location:location||'India',pwHash:hashPw(pw),provider:'email',
+  const user = {
+    name, username:uname, email, phone:phoneDigits,
+    location:location||'India',
+    pwHash:hashPw(pw),
+    provider:'email',
     joinedAt:Date.now(),
     avatar:'https://ui-avatars.com/api/?name='+encodeURIComponent(name)+'&background=6366f1&color=fff&bold=true&size=128',
-    bio:'',specialty:'discuss',createdAt:new Date().toISOString()};
+    bio:'', specialty:'discuss',
+    createdAt:new Date().toISOString()
+  };
+
+  const suggestUsernames = (base, allUsers) => {
+    const taken = new Set(Object.values(allUsers).map(u=>(u.username||'').toLowerCase()));
+    const suggestions = [];
+    const clean = base.replace(/[^a-zA-Z0-9]/g,'_').toLowerCase().slice(0,15);
+    for(let i=1; suggestions.length < 3; i++){
+      const candidate = clean + '_' + i;
+      if(!taken.has(candidate)) suggestions.push('@'+candidate);
+    }
+    // Also try with name prefix
+    const nameSlug = name.split(' ')[0].toLowerCase().replace(/[^a-z]/g,'');
+    if(nameSlug && !taken.has(nameSlug+'_ai')) suggestions.unshift('@'+nameSlug+'_ai');
+    return suggestions.slice(0,3).join(', ');
+  };
 
   const finishRegister = () => {
     setBtnLoading('btn-register',false);
-    toast('Account created! Sign in, '+name+' 🎉','ok',3500);
+    toast('🎉 Account created! Welcome to Sianap, '+name+'!','ok',4000);
+    // Pre-fill login email
     const liEl=document.getElementById('li-email'); if(liEl) liEl.value=email;
-    ['rg-name','rg-user','rg-email','rg-phone','rg-location','rg-pw','rg-pw2'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-    setTimeout(()=>{goPanel('login','left');setTimeout(()=>{const p=document.getElementById('li-pw');if(p)p.focus();},350);},600);
+    // Clear form
+    ['rg-name','rg-user','rg-email','rg-phone','rg-location','rg-pw','rg-pw2'].forEach(id=>{
+      const el=document.getElementById(id); if(el)el.value='';
+    });
+    const ico=document.getElementById('un-ico'),msg=document.getElementById('un-msg');
+    if(ico)ico.textContent='';if(msg){msg.textContent='3–20 chars · letters, numbers, underscores';msg.className='un-msg hint';}
+    setTimeout(()=>{goPanel('login','left');setTimeout(()=>{const p=document.getElementById('li-pw');if(p)p.focus();},350);},800);
   };
 
   if(_fbReady && _fbDb){
     const safeKey = email.replace(/[.@]/g,'_');
-    // Check username + email not taken in Firebase
+    // Fetch all users once — check email, username, phone uniqueness
     _fbDb.ref('sianap/'+K.USERS).once('value').then(snap=>{
       const fbUsers = snap.val()||{};
       const allUsers = Object.values(fbUsers);
-      if(allUsers.some(u=>u&&u.email&&u.email.toLowerCase()===email)){
+
+      // Check email
+      if(allUsers.some(u=>u&&(u.email||'').toLowerCase()===email)){
         setBtnLoading('btn-register',false);
-        toast('Email already registered — sign in!','warn',4500);return;
+        toast('This email is already registered — just sign in!','warn',5000);
+        document.getElementById('rg-email').classList.add('aerr');
+        setTimeout(()=>goPanel('login','left'), 2000);
+        return Promise.reject('dup_email');
       }
-      if(allUsers.some(u=>u&&(u.username||'').toLowerCase()===uname.toLowerCase())){
+      // Check username
+      if(allUsers.some(u=>u&&(u.username||'').toLowerCase()===uname)){
         setBtnLoading('btn-register',false);
-        toast('Username @'+uname+' is already taken','err');return;
+        const suggestions = suggestUsernames(uname, fbUsers);
+        toast('@'+uname+' is taken. Try: '+suggestions,'err',7000);
+        const inp=document.getElementById('rg-user');
+        if(inp){inp.classList.add('aerr');inp.focus();}
+        const msg=document.getElementById('un-msg');
+        if(msg){msg.className='un-msg taken';msg.textContent='@'+uname+' is taken. Try: '+suggestions;}
+        return Promise.reject('dup_username');
       }
-      // Save to Firebase
+      // Check phone (optional but helpful)
+      const phoneDup = allUsers.find(u=>u&&u.phone&&u.phone.replace(/\D/g,'')=== phoneDigits);
+      if(phoneDup){
+        setBtnLoading('btn-register',false);
+        toast('This phone number is already linked to an account — sign in instead','warn',5000);
+        document.getElementById('rg-phone').classList.add('aerr');
+        return Promise.reject('dup_phone');
+      }
+      // All clear — save to Firebase
       return _fbDb.ref('sianap/'+K.USERS+'/'+safeKey).set(user);
     }).then(()=>{
-      // Also save to localStorage
+      // Sync to localStorage cache
       const db=dbGet(K.USERS)||{};
       db[email]=user; dbSet(K.USERS,db);
       finishRegister();
     }).catch(e=>{
+      if(e==='dup_email'||e==='dup_username'||e==='dup_phone') return; // already handled
       console.error('Register error:',e);
-      // Fallback to localStorage only
+      // Firebase write failed but checks passed — try localStorage fallback
       const db=dbGet(K.USERS)||{};
       if(db[email]){setBtnLoading('btn-register',false);toast('Email already registered!','warn');return;}
       db[email]=user; dbSet(K.USERS,db);
       finishRegister();
     });
   } else {
-    // No Firebase — localStorage only
+    // No Firebase — localStorage only with full checks
     setTimeout(()=>{
       const db=dbGet(K.USERS)||{};
-      if(userByEmail(email)){setBtnLoading('btn-register',false);toast('Email already registered!','warn',4500);return;}
-      if(userByUsername(uname)){setBtnLoading('btn-register',false);toast('Username @'+uname+' taken','err');return;}
+      const allUsers = Object.values(db);
+      if(allUsers.some(u=>u&&(u.email||'').toLowerCase()===email)){
+        setBtnLoading('btn-register',false);
+        toast('Email already registered — sign in!','warn',4500);return;
+      }
+      if(allUsers.some(u=>u&&(u.username||'').toLowerCase()===uname)){
+        setBtnLoading('btn-register',false);
+        const suggestions = suggestUsernames(uname, db);
+        toast('@'+uname+' taken. Try: '+suggestions,'err',6000);return;
+      }
+      if(allUsers.some(u=>u&&u.phone&&u.phone.replace(/\D/g,'')=== phoneDigits)){
+        setBtnLoading('btn-register',false);
+        toast('Phone already registered — sign in!','warn',4500);return;
+      }
       db[email]=user; dbSet(K.USERS,db);
       finishRegister();
-    },800);
+    },400);
   }
 }
 function doForgot(){
@@ -2818,7 +3019,19 @@ function verifyOTP(){
   sesWrite(user); setTimeout(()=>enterApp(user),700);
 }
 function authLogout(){const o=document.getElementById('logout-overlay');if(o)o.style.display='flex';}
-function confirmLogout(){sesClear();clearInterval(_pollTimer);clearInterval(_wellnessTimer);const o=document.getElementById('logout-overlay');if(o)o.innerHTML='<div style="color:#fff;font-size:20px;font-weight:700;text-align:center;padding:40px;">Signing out…</div>';setTimeout(()=>location.reload(),400);}
+function confirmLogout(){
+  const me=sesRead();
+  // Remove Firebase presence
+  if(me && _fbReady && _fbDb){
+    _fbDb.ref('sianap/presence/'+me.email.replace(/[.@]/g,'_')).remove().catch(()=>{});
+  }
+  sesClear();
+  clearInterval(_pollTimer);
+  clearInterval(_wellnessTimer);
+  const o=document.getElementById('logout-overlay');
+  if(o)o.innerHTML='<div style="color:#fff;font-size:20px;font-weight:700;text-align:center;padding:40px;">Signing out…</div>';
+  setTimeout(()=>location.reload(),400);
+}
 
 // ═══════════════════════════════════════════════════════════════════
 //  MODALS SYSTEM — full v6 modals adapted for v3 dynamic data
@@ -2869,7 +3082,7 @@ const modalContents = {
     +'</div>',
 
   language: () => {
-    const langs=[['en','🌐 English','English'],['hi','🇮🇳 हिंदी','Hindi'],['pa','☬ ਪੰਜਾਬੀ','Punjabi'],['ta','🌺 தமிழ்','Tamil'],['kn','🌸 ಕನ್ನಡ','Kannada'],['te','🌻 తెలుగు','Telugu'],['mr','🌼 मराठी','Marathi']];
+    const langs=[['en','🌐 English','English'],['hi','🇮🇳 हिंदी','Hindi'],['pa','☬ ਪੰਜਾਬੀ','Punjabi'],['ta','🌺 தமிழ்','Tamil'],['te','🌻 తెలుగు','Telugu'],['kn','🌸 ಕನ್ನಡ','Kannada'],['bn','🎋 বাংলা','Bengali'],['mr','🌼 मराठी','Marathi'],['gu','🌸 ગુજરાતી','Gujarati'],['ml','🌴 മലയാളം','Malayalam'],['or','🌾 ଓଡ଼ିଆ','Odia'],['ur','🌙 اردو','Urdu']];
     return '<div style="padding:20px 20px 0;">'
       +mHeader('🌐 Language & Region')
       +'<div style="font-size:12px;font-weight:700;color:var(--sub);letter-spacing:1px;text-transform:uppercase;margin-bottom:10px;">App Language</div>'
@@ -3633,12 +3846,17 @@ function buildComposePanel(type) {
   // Language
   p += `<select id="create-lang" style="flex:1;min-width:100px;font-size:12px;font-weight:600;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;color:var(--text);outline:none;cursor:pointer;">
     <option value="English">🌐 English</option>
-    <option value="Hindi">🇮🇳 Hindi</option>
+    <option value="Hindi">🇮🇳 Hindi · हिंदी</option>
+    <option value="Punjabi">☬ Punjabi · ਪੰਜਾਬੀ</option>
     <option value="Tamil">தமிழ் Tamil</option>
-    <option value="Kannada">ಕನ್ನಡ Kannada</option>
     <option value="Telugu">తెలుగు Telugu</option>
-    <option value="Punjabi">ਪੰਜਾਬੀ Punjabi</option>
+    <option value="Kannada">ಕನ್ನಡ Kannada</option>
+    <option value="Bengali">বাংলা Bengali</option>
     <option value="Marathi">मराठी Marathi</option>
+    <option value="Gujarati">ગુજરાતી Gujarati</option>
+    <option value="Malayalam">മലയാളം Malayalam</option>
+    <option value="Odia">ଓଡ଼ିଆ Odia</option>
+    <option value="Urdu">اردو Urdu</option>
   </select>`;
 
   // Enhance
@@ -4354,11 +4572,21 @@ function go(id,el){
 }
 
 const _SP=[
-  {w:'Sianap',   l:'English',               a:'Recognising language…'},
-  {w:'सियानप',   l:'Hindi · हिंदी',         a:'Translating with AI…'},
-  {w:'சியானப்',  l:'Tamil · தமிழ்',        a:'Running NLP model…'},
-  {w:'ಸಿಯಾನಪ್', l:'Kannada · ಕನ್ನಡ',      a:'Embedding vectors…'},
-  {w:'Sianap',   l:'AI Community · Bharat',  a:'Welcome 🇮🇳'},
+  {w:'Sianap',    l:'English',                    a:'Recognising language…'},
+  {w:'सियानप',    l:'Hindi · हिंदी',              a:'Translating with AI…'},
+  {w:'ਸਿਆਨਪ',    l:'Punjabi · ਪੰਜਾਬੀ',           a:'Processing Gurmukhi…'},
+  {w:'சியானப்',   l:'Tamil · தமிழ்',             a:'Running NLP model…'},
+  {w:'సియానప్',   l:'Telugu · తెలుగు',           a:'Embedding vectors…'},
+  {w:'ಸಿಯಾನಪ್',  l:'Kannada · ಕನ್ನಡ',           a:'Fine-tuning model…'},
+  {w:'সিয়ানাপ',  l:'Bengali · বাংলা',            a:'Tokenising text…'},
+  {w:'सियानप',    l:'Marathi · मराठी',            a:'Analysing sentiment…'},
+  {w:'સિઆનપ',    l:'Gujarati · ગુજરાતી',          a:'Classifying tokens…'},
+  {w:'സിയാനപ്',  l:'Malayalam · മലയാളം',         a:'Building index…'},
+  {w:'ସିଆନପ',    l:'Odia · ଓଡ଼ିଆ',               a:'Detecting intent…'},
+  {w:'सियानप',    l:'Rajasthani · राजस्थानी',     a:'Loading vocabulary…'},
+  {w:'سیاناپ',    l:'Urdu · اردو',                a:'Right-to-left parsing…'},
+  {w:'Sianap',    l:'Kashmiri · کٲشُر',           a:'Transcribing speech…'},
+  {w:'Sianap',    l:'AI Community · Bharat 🇮🇳',  a:'Welcome aboard! 🚀'},
 ];
 let _si=0;
 function _spStep(){
@@ -4366,7 +4594,7 @@ function _spStep(){
   const t=_SP[_si],lE=document.getElementById('sp-lang'),aE=document.getElementById('sp-ai'),wE=document.getElementById('sp-word'),fE=document.getElementById('sp-fill');
   if(!lE||!wE){_launch();return;}
   lE.classList.add('fade'); if(aE)aE.classList.add('fade');
-  setTimeout(()=>{wE.style.animation='none';wE.offsetHeight;wE.style.animation='';wE.textContent=t.w;lE.textContent=t.l;if(aE)aE.textContent=t.a;lE.classList.remove('fade');if(aE)aE.classList.remove('fade');if(fE)fE.style.width=((_si+1)/_SP.length*100)+'%';_si++;setTimeout(_spStep,480);},130);
+  setTimeout(()=>{wE.style.animation='none';wE.offsetHeight;wE.style.animation='';wE.textContent=t.w;lE.textContent=t.l;if(aE)aE.textContent=t.a;lE.classList.remove('fade');if(aE)aE.classList.remove('fade');if(fE)fE.style.width=((_si+1)/_SP.length*100)+'%';_si++;setTimeout(_spStep,400);},110);
 }
 function _launch(){
   document.getElementById('splash').classList.add('out');
@@ -4375,20 +4603,33 @@ function _launch(){
   loadLocalNotifs();
   rtRenderFeed('all'); rtRenderMeetups('all'); renderCalendar();
   createFilter('discuss', document.querySelector('#tab-post .chip'));
-  const u = sesRead();
-  if (u) {
-    applyUser(u); refreshProfileStats(); initWellness();
-    fbSyncUser(u);
-  // Notify all existing users that someone new joined
-  if (_fbReady) {
-    fbNotifyAll({ id:'newuser_'+u.email+'_'+Date.now(), icon:'👋', bg:'rgba(34,197,94,0.1)',
-      text:'<b>'+escHtml(displayName(u))+'</b> ('+escHtml(displayHandle(u))+') just joined Sianap! 🎉',
-      time:'Just now', unread:true });
-  }
-    fbSubscribeFeed(); // starts Firebase listeners, stops polling if connected
-    setTimeout(() => requestPushPermission(), 3000);
+
+  const session = sesRead();
+  if(session && session.email){
+    // Restore session — verify user still exists in Firebase and get fresh data
+    applyUser(session); refreshProfileStats(); initWellness();
+    if(_fbReady && _fbDb){
+      const safeKey = session.email.replace(/[.@]/g,'_');
+      _fbDb.ref('sianap/'+K.USERS+'/'+safeKey).once('value').then(snap=>{
+        const freshUser = snap.val();
+        if(freshUser){
+          // Update cached session with latest Firebase data (e.g. updated avatar, bio)
+          const merged = {...session, ...freshUser};
+          sesWrite(merged);
+          applyUser(merged);
+          const db=dbGet(K.USERS)||{};
+          db[session.email]=merged; dbSet(K.USERS,db);
+        } else {
+          // User not found in Firebase — sync local user back up
+          fbSyncUser(session);
+        }
+      }).catch(()=>{}); // ignore network errors on restore
+    }
+    fbSyncUser(session);
+    fbSubscribeFeed();
+    setTimeout(()=>{ requestPushPermission(); }, 3000);
   } else {
-    rtStartPolling(); // not logged in — use polling fallback
+    rtStartPolling();
   }
   updateNotifBadge();
 }
@@ -4416,25 +4657,33 @@ function enterApp(user){
   fbSyncUser(user);
   showChatBubble();
   setTimeout(initChatPanel, 500);
-  // Notify all existing users about new signup (only on first login — check join time)
-  const isNewUser = !user.joinedAt || (Date.now() - user.joinedAt < 60000);
-  if (isNewUser) {
+  fbSubscribeFeed();
+  // Only notify others about join on genuine FIRST signup (within 60s of account creation)
+  const isFirstSignup = user.joinedAt && (Date.now() - user.joinedAt) < 60000 && !localStorage.getItem('_welcomed_'+user.email);
+  if(isFirstSignup && _fbReady && _fbDb){
+    localStorage.setItem('_welcomed_'+user.email, '1');
     fbNotifyAll({
-      id: 'newuser_' + user.email.replace(/[.@]/g,'_'),
+      id: 'newuser_'+user.email.replace(/[.@]/g,'_'),
       icon: '👋',
       bg: 'rgba(34,197,94,0.1)',
-      text: '<b>' + escHtml(displayName(user)) + '</b> (' + escHtml(displayHandle(user)) + ') just joined Sianap! 🎉',
+      text: '<b>'+escHtml(displayName(user))+'</b> ('+escHtml(displayHandle(user))+') just joined Sianap! 🎉',
       time: 'Just now',
       unread: true,
     });
   }
+  setTimeout(()=>{ requestPushPermission(); }, 3000);
 }
 
 // Stubs / compat
 function closeImagePicker(){ const p=document.getElementById('img-source-picker');if(p)p.style.display='none'; }
 
 (function authGate(){
-  const session=sesRead(); if(session&&session.email){ enterApp(session); }
+  const session = sesRead();
+  if(session && session.email){
+    // Session exists — enter app immediately (Firebase sync happens in _launch)
+    enterApp(session);
+  }
+  // If no session, auth-screen stays visible (default state)
 })();
 
 
@@ -4457,9 +4706,9 @@ function hideChatBubble() {
 function updateChatBubbleBadge() {
   const badge = document.getElementById('chat-bubble-badge');
   if (!badge) return;
-  // Count unread chat messages + follow requests
+  // Count unread follow requests from notifications
   const unreadNotifs = _localNotifs.filter(n => n.unread && (n.type === 'follow_request' || n.chatFrom)).length;
-  // Also count unread in chat (messages from others we haven't opened)
+  // Count ALL unread chat messages from others across all conversations
   const me = sesRead();
   let unreadChat = 0;
   if (me) {
@@ -4467,17 +4716,18 @@ function updateChatBubbleBadge() {
       const key = localStorage.key(i);
       if (!key || !key.startsWith('snp_chat_')) continue;
       const msgs = JSON.parse(localStorage.getItem(key)||'[]');
-      const last = msgs[msgs.length-1];
-      if (last && last.from !== me.email) {
-        const readKey = '_chatread_' + key;
-        const lastRead = parseInt(localStorage.getItem(readKey)||'0');
-        if (last.ts > lastRead) unreadChat++;
-      }
+      const readKey = '_chatread_' + key;
+      const lastRead = parseInt(localStorage.getItem(readKey)||'0');
+      const unreadInConv = msgs.filter(m => m.from !== me.email && m.ts > lastRead).length;
+      if (unreadInConv > 0) unreadChat += unreadInConv;
     }
   }
   const total = unreadNotifs + unreadChat;
-  badge.textContent = total || '';
+  badge.textContent = total > 99 ? '99+' : (total || '');
   badge.classList.toggle('on', total > 0);
+  // Always keep floating chat bubble visible on mobile when logged in
+  const bubble = document.getElementById('chat-bubble');
+  if (bubble && me) bubble.style.display = 'flex';
 }
 
 function openChatInbox() {
@@ -4610,11 +4860,11 @@ function buildChatModal() {
     </div>
     <div id="chat-inbox-content" style="display:none;flex-direction:column;flex:1;overflow-y:auto;"></div>
     <div id="chat-messages-area" style="display:none;flex:1;overflow-y:auto;padding:12px 16px;flex-direction:column;gap:8px;"></div>
-    <div id="chat-input-area" style="display:none;gap:8px;padding:10px 12px;border-top:1px solid var(--border);background:var(--card);align-items:flex-end;">
+    <div id="chat-input-area" style="display:none;gap:8px;padding:10px 12px;border-top:1px solid var(--border);background:var(--card);align-items:flex-end;box-sizing:border-box;width:100%;">
+      <button onclick="sendChatMessage()" style="width:42px;height:42px;min-width:42px;border-radius:50%;background:#6366f1;color:#fff;border:none;font-size:18px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;">➤</button>
       <textarea id="chat-input" placeholder="Type a message…" rows="1"
-        style="flex:1;padding:10px 14px;border-radius:22px;border:1.5px solid var(--border);background:var(--card2);color:var(--text);font-size:14px;font-family:inherit;outline:none;resize:none;box-sizing:border-box;max-height:100px;"
+        style="flex:1;min-width:0;padding:10px 14px;border-radius:22px;border:1.5px solid var(--border);background:var(--card2);color:var(--text);font-size:14px;font-family:inherit;outline:none;resize:none;box-sizing:border-box;max-height:100px;"
         onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChatMessage();}"></textarea>
-      <button onclick="sendChatMessage()" style="width:42px;height:42px;border-radius:50%;background:#6366f1;color:#fff;border:none;font-size:18px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;">➤</button>
     </div>`;
   document.getElementById('app').appendChild(el);
 }
@@ -5129,7 +5379,7 @@ function startPresence() {
   const safeKey = me.email.replace(/[.@]/g,'_');
   const ref = _fbDb.ref('sianap/presence/' + safeKey);
 
-  const setOnline = () => ref.set({ email: me.email, name: me.name||'', username: me.username||'', avatar: me.avatar||'', ts: Date.now() }).catch(()=>{});
+  const setOnline = () => ref.set({ email: me.email, name: me.name||'', username: me.username||'', avatar: me.avatar||'', online: true, ts: Date.now(), lastSeen: Date.now() }).catch(()=>{});
   setOnline();
   // Refresh every 45s so others see us online
   _presenceTimer = setInterval(setOnline, 45000);
@@ -5151,10 +5401,18 @@ function subscribePresence() {
     const val = snap.val() || {};
     const now = Date.now();
     const me = sesRead();
-    // Filter to users online in last 90s
-    const online = Object.values(val).filter(u => u && u.email && u.ts && (now - u.ts) < ONLINE_TTL
+    // Update _onlineUsers map (used by isUserOnline / updateOnlineSection)
+    _onlineUsers = {};
+    Object.values(val).forEach(u => {
+      if (u && u.email) _onlineUsers[u.email.toLowerCase()] = u;
+    });
+    // Filter to users online in last 90s, excluding self
+    const online = Object.values(val).filter(u => u && u.email && (u.ts || u.lastSeen) && (now - (u.ts || u.lastSeen)) < ONLINE_TTL
       && (!me || u.email.toLowerCase() !== me.email.toLowerCase()));
     renderOnlineUsers(online);
+    updateOnlineSection(); // also refresh the chat-panel online section
+    // Refresh conversation list dots
+    if (_panelTarget === null) renderPanelInbox();
   });
 }
 
@@ -5362,6 +5620,12 @@ function initChatPanel() {
     if (!_panelTarget) renderPanelInbox();
     updateChatBubbleBadge();
   });
+  // Also update badge immediately on load and when new messages arrive
+  updateChatBubbleBadge();
+  _fbDb.ref('sianap/snp_chat').on('child_added', snap => {
+    // A conversation got a new message — update badge
+    setTimeout(updateChatBubbleBadge, 100);
+  });
 }
 
 
@@ -5491,7 +5755,7 @@ function confirmDeleteAccount() {
 }
 
 Object.assign(window,{
-  goPanel,toast,eyeToggle,liveCheckUsername,liveCheckPw,setBtnLoading,
+  goPanel,toast,eyeToggle,liveCheckUsername,liveCheckPw,setBtnLoading,applyUsername,liveCheckEmail,
   doLogin,doRegister,doForgot,socialAuth,sendOTP,otpNext,otpBack,verifyOTP,
   authLogout,confirmLogout,
   openModal,closeModal,saveProfileModal,saveProfile,setAppLanguage,setVisibility,setTheme,setAccent,
@@ -5505,6 +5769,7 @@ Object.assign(window,{
   rtMeetupFilter,rtShowCreateMeetup,rtRenderMeetups,rtRsvpMeetup,rtCreateMeetup,rtDeleteMeetup,
   go,toggleDark,applyUser,enterApp,refreshProfileStats,showEditProfile,updateLimit,initWellness,
   initFirebase,fbSubscribeFeed,pushNotif,renderNotifList,dismissNotif,markAllNotifsRead,updateNotifBadge,
+  renderFollowRequestsSection,acceptFollowReqFromSection,declineFollowReqFromSection,
   toggleFollow,acceptFollowRequest,declineFollowRequest,cancelFollowRequest,openChat,closeChat,closeChatOrBack,openChatInbox,sendChatMessage,acceptFollowReqFromNotif,declineFollowReqFromNotif,showChatBubble,hideChatBubble,updateChatBubbleBadge,panelOpenChat,panelBackToInbox,panelSendMessage,initChatPanel,showDeleteAccountModal,closeDeleteModal,validateDeletePw,confirmDeleteAccount,openChatPanel,closeChatPanel,toggleChatPanel,chatPanelBack,openPanelChat,sendPanelMessage,openChat,openChatInbox,
   updateNotifBadge,
   toggleFollow,acceptFollowRequest,declineFollowRequest,cancelFollowRequest,openChat,closeChat,closeChatOrBack,openChatInbox,sendChatMessage,acceptFollowReqFromNotif,declineFollowReqFromNotif,showChatBubble,hideChatBubble,updateChatBubbleBadge,panelOpenChat,panelBackToInbox,panelSendMessage,initChatPanel,showDeleteAccountModal,closeDeleteModal,validateDeletePw,confirmDeleteAccount,openChatPanel,closeChatPanel,toggleChatPanel,chatPanelBack,openPanelChat,sendPanelMessage,openChat,openChatInbox,
